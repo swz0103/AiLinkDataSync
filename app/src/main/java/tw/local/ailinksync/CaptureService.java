@@ -29,7 +29,7 @@ public class CaptureService extends AccessibilityService {
   String pkg=String.valueOf(root.getPackageName());
   if(!PKG.equals(pkg)){prefs().edit().putString("diag_state","等待 AiLink 視窗（其他 App 不讀取）").apply();return;}
   List<AccessibilityNodeInfo> nodes=new ArrayList<>();List<String> lines=new ArrayList<>();walk(root,nodes,lines);
-  StringBuilder report=new StringBuilder("Build 11 | AiLink window\n");
+  StringBuilder report=new StringBuilder("Build 12 | AiLink window\n");
   report.append("dateParsed=").append(Parser.date(lines)!=null).append(" detail=").append(CalendarPlan.detail(lines)).append("\n");
   report.append("nodes=").append(nodes.size()).append(" labels=").append(lines.size()).append("\n");
   // Only metadata and recognized calendar markers; no arbitrary health or account text.
@@ -53,7 +53,7 @@ public class CaptureService extends AccessibilityService {
   List<AccessibilityNodeInfo> nodes=new ArrayList<>();List<String> lines=new ArrayList<>();walk(root,nodes,lines);
   String date=Parser.date(lines);
   if(manualDate==null){if(!CalendarPlan.detail(lines)||date==null||!lines.contains("kg")||lines.stream().noneMatch(x->x.matches("[0-9]+(?:\\.[0-9]+)?"))){status("手動掃描：詳細頁="+CalendarPlan.detail(lines)+" 日期解析="+(date!=null)+"；請回到紀錄頂部");return;}manualDate=date;manualScrolls=0;manualLast=null;Store.markDetail(this,date,"in_progress",0);}
-  if(CalendarPlan.calendar(lines)||(date!=null&&!manualDate.equals(date))){log("transition calendar="+CalendarPlan.calendar(lines)+" dateChanged="+(date!=null&&!manualDate.equals(date)));if(++exitChecks>=4){Store.markDetail(this,manualDate,"transition_unverified",manualScrolls);manualDate=null;manualLast=null;manualScrolls=0;gestureTried=false;retries=0;exitChecks=0;manualStart=now;status("等待下一筆詳細紀錄，不操作日曆");}return;}exitChecks=0;
+  if(CalendarPlan.navigationPage(lines)||(date!=null&&!manualDate.equals(date))){log("transition calendar="+CalendarPlan.calendar(lines)+" dateChanged="+(date!=null&&!manualDate.equals(date)));if(++exitChecks>=4){Store.markDetail(this,manualDate,"transition_unverified",manualScrolls);manualDate=null;manualLast=null;manualScrolls=0;gestureTried=false;retries=0;exitChecks=0;manualStart=now;status("等待下一筆詳細紀錄，不操作日曆");}return;}exitChecks=0;
   boolean unchanged=lines.equals(manualLast);
   if(unchanged&&gestureTried&&++retries>=3){Store.markDetail(this,manualDate,"bottom_candidate",manualScrolls);status("已到疑似底部，等待切換日期");next=now+1000;return;}
   if(!unchanged){Map<String,String> values=Parser.values(lines);Store.merge(this,manualDate,values,lines);manualLast=new ArrayList<>(lines);manualScrolls++;gestureTried=false;retries=0;log("page "+manualScrolls+" labels="+lines.size()+" parsed="+values.size());if(values.isEmpty()){StringBuilder shape=new StringBuilder();for(String line:lines){if(shape.length()>2500)break;String safe=line.replaceAll("[0-9]","0");boolean known=false;for(String metric:Parser.LABELS)if(line.contains(metric))known=true;shape.append(known||safe.matches("[0 .:%/kKgGcCaAlLbBpPmM-]+")?safe.replaceAll("[^\\p{IsHan}0 .:%/kKgGcCaAlLbBpPmM-]","?"):"[other]").append(" | ");}log("local parser diagnostic: "+shape); }}
@@ -70,6 +70,7 @@ public class CaptureService extends AccessibilityService {
   android.graphics.Path p=new android.graphics.Path();float x=r.left+r.width()*(retries%2==0?.50f:.65f);p.moveTo(x,r.top+r.height()*.72f);p.lineTo(x,r.top+r.height()*.38f);
   android.accessibilityservice.GestureDescription g=new android.accessibilityservice.GestureDescription.Builder().addStroke(new android.accessibilityservice.GestureDescription.StrokeDescription(p,0,550)).build();
   if(!prefs().getBoolean("manual_scan",false)&&!prefs().getBoolean("auto",false))return false;
+  List<AccessibilityNodeInfo> guardNodes=new ArrayList<>();List<String> guardLines=new ArrayList<>();walk(root,guardNodes,guardLines);if(CalendarPlan.navigationPage(guardLines)){log("gesture blocked: navigation page");return false;}
   return dispatchGesture(g,new GestureResultCallback(){@Override public void onCompleted(android.accessibilityservice.GestureDescription ignored){log("gesture completed");}@Override public void onCancelled(android.accessibilityservice.GestureDescription ignored){if(prefs().getBoolean("manual_scan",false)&&session==prefs().getLong("session",0)){log("gesture cancelled; retry pending");}}},h);
  }
  private void endManual(String reason){log("manual stop: "+reason+" pages="+manualScrolls);if(manualDate!=null)Store.markDetail(this,manualDate,reason,manualScrolls);prefs().edit().putBoolean("manual_scan",false).putString("progress","單筆掃描停止："+reason+"；請核對資料，未確認完整").apply();manualDate=null;manualScrolls=0;manualLast=null;}
@@ -86,11 +87,11 @@ public class CaptureService extends AccessibilityService {
  private void advance(){rowScrolls=0;lastRows=null;day++;state=State.DAY;delay(800);}
  private void waitOrStop(String reason){if(++attempts>=8)stop(reason);else next=SystemClock.elapsedRealtime()+500;}
  private void step(){if(!prefs().getBoolean("auto",false)){if(state!=State.WAIT)reset();return;}long now=SystemClock.elapsedRealtime();if(now<next)return;if(started!=0&&now-started>90*60*1000L){stop("超過本次時間上限，已保留已讀資料");return;}
-  AccessibilityNodeInfo root=getRootInActiveWindow();if(root==null||!PKG.contentEquals(root.getPackageName()==null?"":root.getPackageName())){if(state!=State.WAIT)stop("離開 AiLink，已停止");else status(root==null?"Build 11：無法取得視窗":"Build 11：等待 AiLink 前景視窗");return;}
+  AccessibilityNodeInfo root=getRootInActiveWindow();if(root==null||!PKG.contentEquals(root.getPackageName()==null?"":root.getPackageName())){if(state!=State.WAIT)stop("離開 AiLink，已停止");else status(root==null?"Build 12：無法取得視窗":"Build 12：等待 AiLink 前景視窗");return;}
   List<AccessibilityNodeInfo> nodes=new ArrayList<>();List<String> lines=new ArrayList<>();walk(root,nodes,lines);Rect screen=bounds(root);if(screen.width()<100||screen.height()<100){stop("無法辨識畫面範圍");return;}
   boolean cal=CalendarPlan.calendar(lines);YearMonth visibleMonth=null;AccessibilityNodeInfo monthNode=null;for(AccessibilityNodeInfo n:nodes){YearMonth m=CalendarPlan.month(label(n));if(m!=null){if(visibleMonth!=null&&!visibleMonth.equals(m)){stop("月份不明確");return;}visibleMonth=m;monthNode=n;}}
   if(!cal && visibleMonth!=null){long days=lines.stream().map(String::trim).filter(x->x.matches("(?:[1-9]|[12][0-9]|3[01])")).distinct().count();boolean weekday=lines.stream().anyMatch(x->x.contains("週日")||x.contains("周日")||x.contains("星期日"));cal=days>=20&&weekday;}
-  if(state==State.WAIT){if(!cal||visibleMonth==null){status("等待日曆：可見節點 "+nodes.size()+"，文字 "+lines.size()+"，月份 "+(visibleMonth==null?"未辨識":"已辨識")+"，數據對比 "+(cal?"已辨識":"未辨識")+"，日期節點 "+lines.stream().filter(x->x.matches("[0-9]{1,2}")).count());return;}month=visibleMonth;monthsLeft=Math.max(1,Math.min(24,prefs().getInt("months",1)));started=now;state=State.DAY;status("開始擷取 "+month);}
+  if(state==State.WAIT){if(!cal||visibleMonth==null){if(navigateToCalendar(nodes,lines,screen)){next=now+1800;return;}status("等待日曆：可見節點 "+nodes.size()+"，文字 "+lines.size()+"，月份 "+(visibleMonth==null?"未辨識":"已辨識")+"，數據對比 "+(cal?"已辨識":"未辨識")+"，日期節點 "+lines.stream().filter(x->x.matches("[0-9]{1,2}")).count());return;}month=visibleMonth;monthsLeft=Math.max(1,Math.min(24,prefs().getInt("months",1)));started=now;state=State.DAY;status("開始擷取 "+month);}
   if(state==State.DAY||state==State.ROW||state==State.RETURN){if(!cal||!month.equals(visibleMonth)){waitOrStop("日曆或月份改變，已停止");return;}}
   if(state==State.PREVIOUS){if(!cal||!targetMonth.equals(visibleMonth)){waitOrStop("未確認已切換至 "+targetMonth);return;}month=visibleMonth;day=1;state=State.DAY;delay(800);return;}
   if(state==State.RETURN){state=State.ROW;delay(1000);return;}
@@ -113,7 +114,7 @@ public class CaptureService extends AccessibilityService {
     if(!summary.isEmpty()){Store.merge(this,expected,summary,rowLines);summaryCount++;break;}
    }
    if(!click(n,rows,screen.width(),screen.height()/3)){stop("無法安全開啟量測列 "+expected);return;}state=State.DETAIL;scrolls=0;lastPage=null;capturedThisDetail=false;scan.reset();Store.markDetail(this,expected,"in_progress",0);delay(1300);return;}
-  if(state==State.DETAIL){if(scrolls==0&&!CalendarPlan.detail(lines)){waitOrStop("未進入可辨識詳細頁");return;}if(CalendarPlan.calendar(lines)){stop("詳細頁返回日曆，已停止");return;}String date=Parser.date(lines);if(scrolls==0&&!expected.equals(date)){waitOrStop("詳細頁日期與日曆不符，已停止");return;}if(date!=null&&!expected.equals(date)){stop("量測日期改變，已停止");return;}
+  if(state==State.DETAIL){if(scrolls==0&&!CalendarPlan.detail(lines)){waitOrStop("未進入可辨識詳細頁");return;}if(CalendarPlan.navigationPage(lines)){stop("詳細頁返回導航頁，已停止");return;}String date=Parser.date(lines);if(scrolls==0&&!expected.equals(date)){waitOrStop("詳細頁日期與日曆不符，已停止");return;}if(date!=null&&!expected.equals(date)){stop("量測日期改變，已停止");return;}
    Map<String,String> values=Parser.values(lines);scan.accept(lines,values);Store.merge(this,expected,values,lines);if(!values.isEmpty())capturedThisDetail=true;
    Store.markDetail(this,expected,"in_progress",scan.pages());
    if(scrolls>=40){finishDetail("scroll_limit");return;}
@@ -122,6 +123,15 @@ public class CaptureService extends AccessibilityService {
    if(best!=null&&best.performAction(AccessibilityNodeInfo.ACTION_SCROLL_FORWARD)){scrolls++;delay(1700);return;}
    log("batch gesture fallback node="+(best!=null));if(swipeDetail(best,root)){scrolls++;delay(1700);}else finishDetail("scroll_rejected");}
 
+ }
+ private boolean navigateToCalendar(List<AccessibilityNodeInfo> nodes,List<String> lines,Rect screen){
+  String target=null;Rect area=new Rect(screen);
+  if(lines.contains("Home")){target="八電極體脂秤";area.bottom=screen.top+screen.height()/2;}
+  else if(lines.contains("展開查看詳情")||lines.contains("展开查看详情")){target="記錄";area.top=screen.top+(int)(screen.height()*.85);}
+  else if(lines.contains("歷史記錄")||lines.contains("历史记录")){target="日曆";area.left=screen.left+(int)(screen.width()*.75);area.bottom=screen.top+screen.height()/8;}
+  if(target==null)return false;
+  List<AccessibilityNodeInfo> matches=new ArrayList<>();for(AccessibilityNodeInfo n:nodes){String l=label(n);if(area.contains(bounds(n))&&(l.equals(target)||l.equals("日历")&&target.equals("日曆")||l.equals("记录")&&target.equals("記錄")||target.equals("八電極體脂秤")&&l.startsWith(target)))matches.add(n);}
+  if(matches.size()==1&&click(matches.get(0),area,screen.width(),screen.height()/3)){log("navigation click: "+target);return true;}return false;
  }
  private void finishDetail(String reason){Store.markDetail(this,expected,reason,scan.pages());if(!reason.equals("end_candidate"))incompleteDetails++;if(!capturedThisDetail){stop("詳細頁沒有可讀數值："+expected);return;}visited.add(expected);if(!performGlobalAction(GLOBAL_ACTION_BACK)){stop("無法返回日曆");return;}state=State.RETURN;delay(1100);}
 }

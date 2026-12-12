@@ -7,5 +7,6 @@ final class CalendarPlan {
  static String row(String s,YearMonth month,int day){try{Matcher m=ROW.matcher(s.trim());if(!m.matches()||Integer.parseInt(m.group(1))!=month.getMonthValue()||Integer.parseInt(m.group(2))!=day)return null;return LocalDateTime.of(month.atDay(day),LocalTime.of(Integer.parseInt(m.group(3)),Integer.parseInt(m.group(4)))).format(java.time.format.DateTimeFormatter.ofPattern("yyyy-MM-dd HH:mm"));}catch(Exception e){return null;}}
  static boolean previous(String s){return java.util.Set.of("上一月","上個月","上个月","上月","Previous month","previous month","‹","〈","<").contains(s.trim());}
  static boolean calendar(java.util.List<String> lines){return lines.contains("數據對比")||lines.contains("数据对比");}
- static boolean detail(java.util.List<String> lines){return !calendar(lines)&&(lines.contains("記錄")||lines.contains("记录"));}
+ static boolean navigationPage(java.util.List<String> lines){return calendar(lines)||lines.contains("歷史記錄")||lines.contains("历史记录")||lines.contains("展開查看詳情")||lines.contains("展开查看详情")||lines.contains("Home")||((lines.contains("測量")||lines.contains("测量"))&&(lines.contains("設置")||lines.contains("设置")));}
+ static boolean detail(java.util.List<String> lines){return !navigationPage(lines)&&(lines.contains("記錄")||lines.contains("记录"));}
 }
