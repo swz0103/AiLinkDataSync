@@ -19,7 +19,7 @@ public class CaptureService extends AccessibilityService {
  private long session=-1; private int retries=0;
  private void checkSession(){long id=prefs().getLong("session",0);if(id!=session){session=id;reset();next=0;manualStart=0;manualDate=null;manualLast=null;manualScrolls=0;gestureTried=false;retries=0;diagStart=0;diagPages.clear();bestDiag="";}}
  private void log(String message){String old=prefs().getString("run_log","");if(old.length()>24000)old=old.substring(old.length()-20000);prefs().edit().putString("run_log",old+"\n"+SystemClock.elapsedRealtime()+" "+message).apply();}
- private long lastHeartbeat=0, diagStart=0; private String bestDiag=""; private int bestScore=-1; private final Map<String,String> diagPages=new LinkedHashMap<>(); private long manualStart=0; private int manualScrolls=0; private boolean gestureTried=false; private String manualDate=null; private List<String> manualLast=null;
+ private long lastHeartbeat=0, diagStart=0; private String bestDiag=""; private int bestScore=-1; private final Map<String,String> diagPages=new LinkedHashMap<>(); private int exitChecks=0; private long manualStart=0; private int manualScrolls=0; private boolean gestureTried=false; private String manualDate=null; private List<String> manualLast=null;
  private void heartbeat(){long now=SystemClock.elapsedRealtime();if(now-lastHeartbeat>=1000){lastHeartbeat=now;prefs().edit().putLong("heartbeat",now).apply();}}
  private void diagnose(){
   long now=SystemClock.elapsedRealtime();if(diagStart==0)diagStart=now;
@@ -29,7 +29,7 @@ public class CaptureService extends AccessibilityService {
   String pkg=String.valueOf(root.getPackageName());
   if(!PKG.equals(pkg)){prefs().edit().putString("diag_state","等待 AiLink 視窗（其他 App 不讀取）").apply();return;}
   List<AccessibilityNodeInfo> nodes=new ArrayList<>();List<String> lines=new ArrayList<>();walk(root,nodes,lines);
-  StringBuilder report=new StringBuilder("Build 9 | AiLink window\n");
+  StringBuilder report=new StringBuilder("Build 10 | AiLink window\n");
   report.append("dateParsed=").append(Parser.date(lines)!=null).append(" detail=").append(CalendarPlan.detail(lines)).append("\n");
   report.append("nodes=").append(nodes.size()).append(" labels=").append(lines.size()).append("\n");
   // Only metadata and recognized calendar markers; no arbitrary health or account text.
@@ -47,16 +47,16 @@ public class CaptureService extends AccessibilityService {
   prefs().edit().putString("diag_state","持續診斷："+category+"，已記錄 "+diagPages.size()+" 種畫面").apply();
  }
  private void manualScan(){
-  long now=SystemClock.elapsedRealtime();if(manualStart==0){manualStart=now;log("manual scan started");}if(now-manualStart>120000){endManual("timeout");return;}if(now<next)return;
+  long now=SystemClock.elapsedRealtime();if(manualStart==0){exitChecks=0;manualStart=now;log("manual scan started");}if(now-manualStart>120000){endManual("timeout");return;}if(now<next)return;
   AccessibilityNodeInfo root=getRootInActiveWindow();
-  if(root==null||!PKG.equals(String.valueOf(root.getPackageName()))){if(manualDate!=null)endManual("left_detail");return;}
+  if(root==null||!PKG.equals(String.valueOf(root.getPackageName()))){if(manualDate!=null){log("window unavailable or foreign");if(++exitChecks>=4)endManual("left_window");}return;}
   List<AccessibilityNodeInfo> nodes=new ArrayList<>();List<String> lines=new ArrayList<>();walk(root,nodes,lines);
   String date=Parser.date(lines);
   if(manualDate==null){if(!CalendarPlan.detail(lines)||date==null){status("手動掃描：詳細頁="+CalendarPlan.detail(lines)+" 日期解析="+(date!=null)+"；請回到紀錄頂部");return;}manualDate=date;manualScrolls=0;manualLast=null;Store.markDetail(this,date,"in_progress",0);}
-  if(CalendarPlan.calendar(lines)||(date!=null&&!manualDate.equals(date))){endManual("left_detail");return;}
+  if(CalendarPlan.calendar(lines)||(date!=null&&!manualDate.equals(date))){log("exit candidate calendar="+CalendarPlan.calendar(lines)+" dateChanged="+(date!=null&&!manualDate.equals(date)));if(++exitChecks>=4)endManual("left_detail_confirmed");return;}exitChecks=0;
   boolean unchanged=lines.equals(manualLast);
   if(unchanged&&gestureTried&&++retries>=3){endManual("unchanged_after_retries");return;}
-  if(!unchanged){Map<String,String> values=Parser.values(lines);Store.merge(this,manualDate,values,lines);manualLast=new ArrayList<>(lines);manualScrolls++;gestureTried=false;retries=0;log("page "+manualScrolls+" labels="+lines.size()+" parsed="+values.size());}
+  if(!unchanged){Map<String,String> values=Parser.values(lines);Store.merge(this,manualDate,values,lines);manualLast=new ArrayList<>(lines);manualScrolls++;gestureTried=false;retries=0;log("page "+manualScrolls+" labels="+lines.size()+" parsed="+values.size());if(values.isEmpty()){StringBuilder shape=new StringBuilder();for(String line:lines){if(shape.length()>2500)break;String safe=line.replaceAll("[0-9]","0");boolean known=false;for(String metric:Parser.LABELS)if(line.contains(metric))known=true;shape.append(known||safe.matches("[0 .:%/kKgGcCaAlLbBpPmM-]+")?safe.replaceAll("[^\\p{IsHan}0 .:%/kKgGcCaAlLbBpPmM-]","?"):"[other]").append(" | ");}log("local parser diagnostic: "+shape); }}
   Store.markDetail(this,manualDate,"in_progress",manualScrolls);
   if(manualScrolls>=40){endManual("scroll_limit");return;}
   AccessibilityNodeInfo best=null;long area=0;for(AccessibilityNodeInfo n:nodes){Rect r=bounds(n);long a=(long)r.width()*r.height();if(n.isScrollable()&&a>area){best=n;area=a;}}
@@ -67,9 +67,9 @@ public class CaptureService extends AccessibilityService {
   Rect screen=bounds(root),r=node==null?new Rect(screen):bounds(node);
   if(!screen.contains(r)||r.height()<screen.height()/2||r.width()<screen.width()/2)r=new Rect(screen);
   if(r.width()<100||r.height()<200||!PKG.equals(String.valueOf(root.getPackageName())))return false;
-  android.graphics.Path p=new android.graphics.Path();float x=r.left+r.width()*(retries%2==0?.50f:.65f);p.moveTo(x,r.top+r.height()*.78f);p.lineTo(x,r.top+r.height()*.32f);
+  android.graphics.Path p=new android.graphics.Path();float x=r.left+r.width()*(retries%2==0?.50f:.65f);p.moveTo(x,r.top+r.height()*.72f);p.lineTo(x,r.top+r.height()*.38f);
   android.accessibilityservice.GestureDescription g=new android.accessibilityservice.GestureDescription.Builder().addStroke(new android.accessibilityservice.GestureDescription.StrokeDescription(p,0,550)).build();
-  return dispatchGesture(g,new GestureResultCallback(){@Override public void onCancelled(android.accessibilityservice.GestureDescription ignored){if(prefs().getBoolean("manual_scan",false)&&session==prefs().getLong("session",0)){log("gesture cancelled; retry pending");}}},h);
+  return dispatchGesture(g,new GestureResultCallback(){@Override public void onCompleted(android.accessibilityservice.GestureDescription ignored){log("gesture completed");}@Override public void onCancelled(android.accessibilityservice.GestureDescription ignored){if(prefs().getBoolean("manual_scan",false)&&session==prefs().getLong("session",0)){log("gesture cancelled; retry pending");}}},h);
  }
  private void endManual(String reason){log("manual stop: "+reason+" pages="+manualScrolls);if(manualDate!=null)Store.markDetail(this,manualDate,reason,manualScrolls);prefs().edit().putBoolean("manual_scan",false).putString("progress","單筆掃描停止："+reason+"；請核對資料，未確認完整").apply();manualDate=null;manualScrolls=0;manualLast=null;}
  private SharedPreferences prefs(){return getSharedPreferences("capture",0);}
@@ -85,7 +85,7 @@ public class CaptureService extends AccessibilityService {
  private void advance(){rowScrolls=0;lastRows=null;day++;state=State.DAY;delay(800);}
  private void waitOrStop(String reason){if(++attempts>=8)stop(reason);else next=SystemClock.elapsedRealtime()+500;}
  private void step(){if(!prefs().getBoolean("auto",false)){if(state!=State.WAIT)reset();return;}long now=SystemClock.elapsedRealtime();if(now<next)return;if(started!=0&&now-started>90*60*1000L){stop("超過本次時間上限，已保留已讀資料");return;}
-  AccessibilityNodeInfo root=getRootInActiveWindow();if(root==null||!PKG.contentEquals(root.getPackageName()==null?"":root.getPackageName())){if(state!=State.WAIT)stop("離開 AiLink，已停止");else status(root==null?"Build 9：無法取得視窗":"Build 9：等待 AiLink 前景視窗");return;}
+  AccessibilityNodeInfo root=getRootInActiveWindow();if(root==null||!PKG.contentEquals(root.getPackageName()==null?"":root.getPackageName())){if(state!=State.WAIT)stop("離開 AiLink，已停止");else status(root==null?"Build 10：無法取得視窗":"Build 10：等待 AiLink 前景視窗");return;}
   List<AccessibilityNodeInfo> nodes=new ArrayList<>();List<String> lines=new ArrayList<>();walk(root,nodes,lines);Rect screen=bounds(root);if(screen.width()<100||screen.height()<100){stop("無法辨識畫面範圍");return;}
   boolean cal=CalendarPlan.calendar(lines);YearMonth visibleMonth=null;AccessibilityNodeInfo monthNode=null;for(AccessibilityNodeInfo n:nodes){YearMonth m=CalendarPlan.month(label(n));if(m!=null){if(visibleMonth!=null&&!visibleMonth.equals(m)){stop("月份不明確");return;}visibleMonth=m;monthNode=n;}}
   if(!cal && visibleMonth!=null){long days=lines.stream().map(String::trim).filter(x->x.matches("(?:[1-9]|[12][0-9]|3[01])")).distinct().count();boolean weekday=lines.stream().anyMatch(x->x.contains("週日")||x.contains("周日")||x.contains("星期日"));cal=days>=20&&weekday;}
