@@ -1,5 +1,31 @@
 plugins { id 'com.android.application' }
-android { namespace 'tw.local.ailinksync'; compileSdk 35
- defaultConfig { applicationId 'tw.local.ailinksync'; minSdk 26; targetSdk 35; versionCode 12; versionName '0.12-build8' }
+def rawSigning = System.getenv('ANDROID_SIGNING_CONFIG')
+def fixedSigning = rawSigning ? new groovy.json.JsonSlurper().parseText(rawSigning) : null
+if (System.getenv('CI') == 'true' && !fixedSigning) throw new GradleException('Missing ANDROID_SIGNING_CONFIG')
+def fixedKey = file("$buildDir/signing/ailink.p12")
+if (fixedSigning) {
+ fixedKey.parentFile.mkdirs()
+ fixedKey.bytes = java.util.Base64.decoder.decode(fixedSigning.keystore as String)
+}
+android {
+ signingConfigs {
+  if (fixedSigning) {
+   privateTest {
+    storeFile fixedKey
+    storeType 'PKCS12'
+    storePassword fixedSigning.password
+    keyAlias fixedSigning.alias
+    keyPassword fixedSigning.password
+   }
+  }
+ }
+ buildTypes {
+  if (fixedSigning) {
+   debug { signingConfig signingConfigs.privateTest }
+   release { signingConfig signingConfigs.privateTest }
+  }
+ }
+ namespace 'tw.local.ailinksync'; compileSdk 35
+ defaultConfig { applicationId 'tw.local.ailinksync'; minSdk 26; targetSdk 35; versionCode 13; versionName '0.13-build8-fixed' }
  compileOptions { sourceCompatibility JavaVersion.VERSION_17; targetCompatibility JavaVersion.VERSION_17 }
 }
