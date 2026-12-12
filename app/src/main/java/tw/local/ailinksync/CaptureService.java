@@ -11,11 +11,27 @@ public class CaptureService extends AccessibilityService {
  private final Handler h=new Handler(Looper.getMainLooper());
  private enum State { WAIT, DAY, ROW, DETAIL, RETURN, PREVIOUS }
  private State state=State.WAIT; private YearMonth month; private int day=1, scrolls=0, attempts=0; private String expected,lastPage; private long next=0,started=0; private final Set<String> visited=new HashSet<>(); private int uncertain=0, monthsLeft=1; private YearMonth targetMonth; private boolean capturedThisDetail=false; private int incompleteDetails=0; private final DetailScan scan=new DetailScan(); private int summaryCount=0; private int rowScrolls=0; private String lastRows=null;
- private final Runnable tick=new Runnable(){public void run(){try{step();}catch(Exception e){stop("停止：畫面或資料處理錯誤 "+e.getClass().getSimpleName());}finally{h.postDelayed(this,450);}}};
+ private final Runnable tick=new Runnable(){public void run(){try{heartbeat();if(prefs().getBoolean("diagnostic",false))diagnose();else step();}catch(Exception e){stop("停止：畫面或資料處理錯誤 "+e.getClass().getSimpleName());}finally{h.postDelayed(this,450);}}};
  @Override protected void onServiceConnected(){super.onServiceConnected();prefs().edit().putBoolean("auto",false).putString("progress","待命").apply();h.removeCallbacks(tick);h.post(tick);}
  @Override public void onAccessibilityEvent(AccessibilityEvent e){}
  @Override public void onInterrupt(){stop("服務中斷");}
  @Override public void onDestroy(){h.removeCallbacks(tick);stop("服務已停止");super.onDestroy();}
+ private long lastHeartbeat=0;
+ private void heartbeat(){long now=SystemClock.elapsedRealtime();if(now-lastHeartbeat>=1000){lastHeartbeat=now;prefs().edit().putLong("heartbeat",now).apply();}}
+ private void diagnose(){
+  AccessibilityNodeInfo root=getRootInActiveWindow();
+  if(root==null){prefs().edit().putString("diag_state","無法取得目前視窗").apply();return;}
+  String pkg=String.valueOf(root.getPackageName());
+  if(!PKG.equals(pkg)){prefs().edit().putString("diag_state","等待 AiLink 視窗（其他 App 不讀取）").apply();return;}
+  List<AccessibilityNodeInfo> nodes=new ArrayList<>();List<String> lines=new ArrayList<>();walk(root,nodes,lines);
+  StringBuilder report=new StringBuilder("Build 5 | AiLink window\n");
+  report.append("nodes=").append(nodes.size()).append(" labels=").append(lines.size()).append("\n");
+  // Only metadata and recognized calendar markers; no arbitrary health or account text.
+  for(AccessibilityNodeInfo n:nodes){if(report.length()>16000)break;String l=label(n);String marker=CalendarPlan.month(l)!=null?"MONTH":l.matches("[0-9]{1,2}")?"NUMERIC":CalendarPlan.calendar(List.of(l))?"COMPARE":l.contains("週")||l.contains("周")||l.contains("星期")?"WEEKDAY":l.isEmpty()?"EMPTY":"OTHER";
+   report.append(marker).append(" ").append(n.getClassName()).append(" ").append(bounds(n)).append(" click=").append(n.isClickable()).append(" scroll=").append(n.isScrollable()).append("\n");
+  }
+  prefs().edit().putString("diag_report",report.toString()).putString("diag_state","已取得 AiLink：節點 "+nodes.size()+" / 文字 "+lines.size()).putBoolean("diagnostic",false).apply();
+ }
  private SharedPreferences prefs(){return getSharedPreferences("capture",0);}
  private void status(String s){prefs().edit().putString("progress",s).apply();}
  private void reset(){state=State.WAIT;month=null;day=1;visited.clear();uncertain=0;attempts=0;expected=null;scrolls=0;lastPage=null;started=0;incompleteDetails=0;summaryCount=0;rowScrolls=0;lastRows=null;}
@@ -29,7 +45,7 @@ public class CaptureService extends AccessibilityService {
  private void advance(){rowScrolls=0;lastRows=null;day++;state=State.DAY;delay(800);}
  private void waitOrStop(String reason){if(++attempts>=8)stop(reason);else next=SystemClock.elapsedRealtime()+500;}
  private void step(){if(!prefs().getBoolean("auto",false)){if(state!=State.WAIT)reset();return;}long now=SystemClock.elapsedRealtime();if(now<next)return;if(started!=0&&now-started>90*60*1000L){stop("超過本次時間上限，已保留已讀資料");return;}
-  AccessibilityNodeInfo root=getRootInActiveWindow();if(root==null||!PKG.contentEquals(root.getPackageName()==null?"":root.getPackageName())){if(state!=State.WAIT)stop("離開 AiLink，已停止");return;}
+  AccessibilityNodeInfo root=getRootInActiveWindow();if(root==null||!PKG.contentEquals(root.getPackageName()==null?"":root.getPackageName())){if(state!=State.WAIT)stop("離開 AiLink，已停止");else status(root==null?"Build 5：無法取得視窗":"Build 5：等待 AiLink 前景視窗");return;}
   List<AccessibilityNodeInfo> nodes=new ArrayList<>();List<String> lines=new ArrayList<>();walk(root,nodes,lines);Rect screen=bounds(root);if(screen.width()<100||screen.height()<100){stop("無法辨識畫面範圍");return;}
   boolean cal=CalendarPlan.calendar(lines);YearMonth visibleMonth=null;AccessibilityNodeInfo monthNode=null;for(AccessibilityNodeInfo n:nodes){YearMonth m=CalendarPlan.month(label(n));if(m!=null){if(visibleMonth!=null&&!visibleMonth.equals(m)){stop("月份不明確");return;}visibleMonth=m;monthNode=n;}}
   if(!cal && visibleMonth!=null){long days=lines.stream().map(String::trim).filter(x->x.matches("(?:[1-9]|[12][0-9]|3[01])")).distinct().count();boolean weekday=lines.stream().anyMatch(x->x.contains("週日")||x.contains("周日")||x.contains("星期日"));cal=days>=20&&weekday;}
