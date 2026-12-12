@@ -17,6 +17,7 @@ jobs:
           gradle-version: '8.10.2'
       - name: Build signed APK
         env:
+          REQUIRE_FIXED_SIGNING: 'true'
           ANDROID_SIGNING_CONFIG: ${{ secrets.ANDROID_SIGNING_CONFIG }}
         run: gradle assembleDebug --no-daemon
       - name: Verify APK certificate

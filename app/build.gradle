@@ -1,7 +1,21 @@
 plugins { id 'com.android.application' }
 def rawSigning = System.getenv('ANDROID_SIGNING_CONFIG')
-def fixedSigning = rawSigning ? new groovy.json.JsonSlurper().parseText(rawSigning) : null
-if (System.getenv('CI') == 'true' && !fixedSigning) throw new GradleException('Missing ANDROID_SIGNING_CONFIG')
+def fixedSigning = null
+if (rawSigning) {
+ try {
+  def payload = rawSigning.trim()
+  if (!payload.startsWith('{')) payload = new String(java.util.Base64.decoder.decode(payload), 'UTF-8')
+  fixedSigning = new groovy.json.JsonSlurper().parseText(payload)
+  if (!(fixedSigning instanceof Map)) throw new IllegalArgumentException()
+  fixedSigning.keystore = fixedSigning.keystore ?: fixedSigning.keystoreBase64 ?: fixedSigning.keystore_base64
+  fixedSigning.password = fixedSigning.password ?: fixedSigning.storePassword ?: fixedSigning.store_password
+  fixedSigning.alias = fixedSigning.alias ?: fixedSigning.keyAlias ?: fixedSigning.key_alias
+  if (!fixedSigning.keystore || !fixedSigning.password || !fixedSigning.alias) throw new IllegalArgumentException()
+ } catch (Exception ignored) {
+  throw new GradleException('Invalid signing configuration: expected JSON or Base64 JSON with keystore, password and alias')
+ }
+}
+if (System.getenv('REQUIRE_FIXED_SIGNING') == 'true' && !fixedSigning) throw new GradleException('Missing ANDROID_SIGNING_CONFIG')
 def fixedKey = file("$buildDir/signing/ailink.p12")
 if (fixedSigning) {
  fixedKey.parentFile.mkdirs()
@@ -15,7 +29,7 @@ android {
     storeType 'PKCS12'
     storePassword fixedSigning.password
     keyAlias fixedSigning.alias
-    keyPassword fixedSigning.password
+    keyPassword (fixedSigning.keyPassword ?: fixedSigning.key_password ?: fixedSigning.password)
    }
   }
  }
