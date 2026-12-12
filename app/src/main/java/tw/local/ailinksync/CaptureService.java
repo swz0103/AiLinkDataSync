@@ -53,9 +53,9 @@ public class CaptureService extends AccessibilityService {
   List<AccessibilityNodeInfo> nodes=new ArrayList<>();List<String> lines=new ArrayList<>();walk(root,nodes,lines);
   String date=Parser.date(lines);
   if(manualDate==null){if(!CalendarPlan.detail(lines)||date==null){status("手動掃描：詳細頁="+CalendarPlan.detail(lines)+" 日期解析="+(date!=null)+"；請回到紀錄頂部");return;}manualDate=date;manualScrolls=0;manualLast=null;Store.markDetail(this,date,"in_progress",0);}
-  if(CalendarPlan.calendar(lines)||(date!=null&&!manualDate.equals(date))){log("exit candidate calendar="+CalendarPlan.calendar(lines)+" dateChanged="+(date!=null&&!manualDate.equals(date)));if(++exitChecks>=4)endManual("left_detail_confirmed");return;}exitChecks=0;
+  if(CalendarPlan.calendar(lines)||(date!=null&&!manualDate.equals(date))){log("transition calendar="+CalendarPlan.calendar(lines)+" dateChanged="+(date!=null&&!manualDate.equals(date)));if(++exitChecks>=4){Store.markDetail(this,manualDate,"transition_unverified",manualScrolls);manualDate=null;manualLast=null;manualScrolls=0;gestureTried=false;retries=0;exitChecks=0;manualStart=now;status("等待下一筆詳細紀錄，不操作日曆");}return;}exitChecks=0;
   boolean unchanged=lines.equals(manualLast);
-  if(unchanged&&gestureTried&&++retries>=3){endManual("unchanged_after_retries");return;}
+  if(unchanged&&gestureTried&&++retries>=3){Store.markDetail(this,manualDate,"bottom_candidate",manualScrolls);status("已到疑似底部，等待切換日期");next=now+1000;return;}
   if(!unchanged){Map<String,String> values=Parser.values(lines);Store.merge(this,manualDate,values,lines);manualLast=new ArrayList<>(lines);manualScrolls++;gestureTried=false;retries=0;log("page "+manualScrolls+" labels="+lines.size()+" parsed="+values.size());if(values.isEmpty()){StringBuilder shape=new StringBuilder();for(String line:lines){if(shape.length()>2500)break;String safe=line.replaceAll("[0-9]","0");boolean known=false;for(String metric:Parser.LABELS)if(line.contains(metric))known=true;shape.append(known||safe.matches("[0 .:%/kKgGcCaAlLbBpPmM-]+")?safe.replaceAll("[^\\p{IsHan}0 .:%/kKgGcCaAlLbBpPmM-]","?"):"[other]").append(" | ");}log("local parser diagnostic: "+shape); }}
   Store.markDetail(this,manualDate,"in_progress",manualScrolls);
   if(manualScrolls>=40){endManual("scroll_limit");return;}
