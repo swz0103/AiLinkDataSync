@@ -52,7 +52,7 @@ public class CaptureService extends AccessibilityService {
   if(root==null||!PKG.equals(String.valueOf(root.getPackageName()))){if(manualDate!=null){log("window unavailable or foreign");endManual("left_window");}return;}
   List<AccessibilityNodeInfo> nodes=new ArrayList<>();List<String> lines=new ArrayList<>();walk(root,nodes,lines);
   String date=Parser.date(lines);
-  if(manualDate==null){if(!CalendarPlan.detail(lines)||date==null||!lines.contains("kg")||lines.stream().noneMatch(x->x.matches("[0-9]+(?:\\.[0-9]+)?"))){status("手動掃描：詳細頁="+CalendarPlan.detail(lines)+" 日期解析="+(date!=null)+"；請回到紀錄頂部");return;}manualDate=date;manualScrolls=0;manualLast=null;Store.markDetail(this,date,"in_progress",0);}
+  if(manualDate==null){if(!CalendarPlan.detail(lines)||date==null){status("手動掃描：詳細頁="+CalendarPlan.detail(lines)+" 日期解析="+(date!=null)+"；請回到紀錄頂部");return;}manualDate=date;manualScrolls=0;manualLast=null;Store.markDetail(this,date,"in_progress",0);}
   if(CalendarPlan.navigationPage(lines)||(date!=null&&!manualDate.equals(date))){log("transition calendar="+CalendarPlan.calendar(lines)+" dateChanged="+(date!=null&&!manualDate.equals(date)));if(++exitChecks>=4){Store.markDetail(this,manualDate,"transition_unverified",manualScrolls);manualDate=null;manualLast=null;manualScrolls=0;gestureTried=false;retries=0;exitChecks=0;manualStart=now;status("等待下一筆詳細紀錄，不操作日曆");}return;}exitChecks=0;
   boolean unchanged=lines.equals(manualLast);
   if(unchanged&&gestureTried&&++retries>=3){Store.markDetail(this,manualDate,"bottom_candidate",manualScrolls);status("已到疑似底部，等待切換日期");next=now+1000;return;}
@@ -113,7 +113,7 @@ public class CaptureService extends AccessibilityService {
     Map<String,String> summary=SummaryParser.parse(rowLines,month,day,expected);
     if(!summary.isEmpty()){Store.merge(this,expected,summary,rowLines);summaryCount++;break;}
    }
-   if(!click(n,rows,screen.width(),screen.height()/3)){stop("無法安全開啟量測列 "+expected);return;}state=State.DETAIL;scrolls=0;lastPage=null;capturedThisDetail=false;scan.reset();Store.markDetail(this,expected,"in_progress",0);delay(1300);return;}
+   if(!clickWeight(n,rows,screen)){stop("無法安全開啟量測列 "+expected);return;}state=State.DETAIL;scrolls=0;lastPage=null;capturedThisDetail=false;scan.reset();Store.markDetail(this,expected,"in_progress",0);delay(1300);return;}
   if(state==State.DETAIL){if(scrolls==0&&!CalendarPlan.detail(lines)){waitOrStop("未進入可辨識詳細頁");return;}if(CalendarPlan.navigationPage(lines)){stop("詳細頁返回導航頁，已停止");return;}String date=Parser.date(lines);if(scrolls==0&&!expected.equals(date)){waitOrStop("詳細頁日期與日曆不符，已停止");return;}if(date!=null&&!expected.equals(date)){stop("量測日期改變，已停止");return;}
    Map<String,String> values=Parser.values(lines);scan.accept(lines,values);Store.merge(this,expected,values,lines);if(!values.isEmpty())capturedThisDetail=true;
    Store.markDetail(this,expected,"in_progress",scan.pages());
@@ -123,6 +123,16 @@ public class CaptureService extends AccessibilityService {
    if(best!=null&&best.performAction(AccessibilityNodeInfo.ACTION_SCROLL_FORWARD)){scrolls++;delay(1700);return;}
    log("batch gesture fallback node="+(best!=null));if(swipeDetail(best,root)){scrolls++;delay(1700);}else finishDetail("scroll_rejected");}
 
+ }
+ private boolean clickWeight(AccessibilityNodeInfo dateNode,Rect rows,Rect screen){
+  for(AccessibilityNodeInfo parent=dateNode;parent!=null;parent=parent.getParent()){
+   Rect b=bounds(parent);if(!rows.contains(b)||b.height()>screen.height()/3)break;
+   List<AccessibilityNodeInfo> ns=new ArrayList<>();List<String> ls=new ArrayList<>();walk(parent,ns,ls);
+   List<AccessibilityNodeInfo> weights=new ArrayList<>();
+   for(AccessibilityNodeInfo candidate:ns){String l=label(candidate);Rect cb=bounds(candidate);if(l.matches("[0-9]+(?:\\.[0-9]+)?\\s*kg")&&cb.centerX()<screen.left+screen.width()/3)weights.add(candidate);}
+   if(weights.size()==1&&click(weights.get(0),rows,screen.width(),screen.height()/3)){log("opened row via weight");return true;}
+  }
+  return click(dateNode,rows,screen.width(),screen.height()/3);
  }
  private boolean navigateToCalendar(List<AccessibilityNodeInfo> nodes,List<String> lines,Rect screen){
   String target=null;Rect area=new Rect(screen);
