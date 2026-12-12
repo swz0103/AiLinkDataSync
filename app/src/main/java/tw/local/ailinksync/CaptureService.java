@@ -11,14 +11,16 @@ public class CaptureService extends AccessibilityService {
  private final Handler h=new Handler(Looper.getMainLooper());
  private enum State { WAIT, DAY, ROW, DETAIL, RETURN, PREVIOUS }
  private State state=State.WAIT; private YearMonth month; private int day=1, scrolls=0, attempts=0; private String expected,lastPage; private long next=0,started=0; private final Set<String> visited=new HashSet<>(); private int uncertain=0, monthsLeft=1; private YearMonth targetMonth; private boolean capturedThisDetail=false; private int incompleteDetails=0; private final DetailScan scan=new DetailScan(); private int summaryCount=0; private int rowScrolls=0; private String lastRows=null;
- private final Runnable tick=new Runnable(){public void run(){try{heartbeat();if(prefs().getBoolean("diagnostic",false))diagnose();else step();}catch(Exception e){stop("停止：畫面或資料處理錯誤 "+e.getClass().getSimpleName());}finally{h.postDelayed(this,450);}}};
+ private final Runnable tick=new Runnable(){public void run(){try{heartbeat();if(prefs().getBoolean("diagnostic",false))diagnose();else {diagStart=0;bestScore=-1;bestDiag="";step();}}catch(Exception e){stop("停止：畫面或資料處理錯誤 "+e.getClass().getSimpleName());}finally{h.postDelayed(this,450);}}};
  @Override protected void onServiceConnected(){super.onServiceConnected();prefs().edit().putBoolean("auto",false).putString("progress","待命").apply();h.removeCallbacks(tick);h.post(tick);}
  @Override public void onAccessibilityEvent(AccessibilityEvent e){}
  @Override public void onInterrupt(){stop("服務中斷");}
  @Override public void onDestroy(){h.removeCallbacks(tick);stop("服務已停止");super.onDestroy();}
- private long lastHeartbeat=0;
+ private long lastHeartbeat=0, diagStart=0; private String bestDiag=""; private int bestScore=-1;
  private void heartbeat(){long now=SystemClock.elapsedRealtime();if(now-lastHeartbeat>=1000){lastHeartbeat=now;prefs().edit().putLong("heartbeat",now).apply();}}
  private void diagnose(){
+  long now=SystemClock.elapsedRealtime();if(diagStart==0)diagStart=now;
+  if(now-diagStart>60000){prefs().edit().putBoolean("diagnostic",false).putString("diag_state","60 秒診斷結束").putString("diag_report",bestDiag.isEmpty()?"No AiLink window observed":bestDiag).apply();return;}
   AccessibilityNodeInfo root=getRootInActiveWindow();
   if(root==null){prefs().edit().putString("diag_state","無法取得目前視窗").apply();return;}
   String pkg=String.valueOf(root.getPackageName());
@@ -30,7 +32,7 @@ public class CaptureService extends AccessibilityService {
   for(AccessibilityNodeInfo n:nodes){if(report.length()>16000)break;String l=label(n);String marker=CalendarPlan.month(l)!=null?"MONTH":l.matches("[0-9]{1,2}")?"NUMERIC":CalendarPlan.calendar(List.of(l))?"COMPARE":l.contains("週")||l.contains("周")||l.contains("星期")?"WEEKDAY":l.isEmpty()?"EMPTY":"OTHER";
    report.append(marker).append(" ").append(n.getClassName()).append(" ").append(bounds(n)).append(" click=").append(n.isClickable()).append(" scroll=").append(n.isScrollable()).append("\n");
   }
-  prefs().edit().putString("diag_report",report.toString()).putString("diag_state","已取得 AiLink：節點 "+nodes.size()+" / 文字 "+lines.size()).putBoolean("diagnostic",false).apply();
+  int score=lines.size()*100+nodes.size();if(score>=bestScore){bestScore=score;bestDiag=report.toString();prefs().edit().putString("diag_report",bestDiag).apply();}prefs().edit().putString("diag_state","持續診斷：最佳節點分數 "+bestScore+"，目前節點 "+nodes.size()+" / 文字 "+lines.size()).apply();
  }
  private SharedPreferences prefs(){return getSharedPreferences("capture",0);}
  private void status(String s){prefs().edit().putString("progress",s).apply();}
