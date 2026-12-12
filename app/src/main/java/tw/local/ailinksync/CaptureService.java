@@ -30,7 +30,7 @@ public class CaptureService extends AccessibilityService {
   String pkg=String.valueOf(root.getPackageName());
   if(!PKG.equals(pkg)){prefs().edit().putString("diag_state","等待 AiLink 視窗（其他 App 不讀取）").apply();return;}
   List<AccessibilityNodeInfo> nodes=new ArrayList<>();List<String> lines=new ArrayList<>();walk(root,nodes,lines);
-  StringBuilder report=new StringBuilder("Build 21 | AiLink window\n");
+  StringBuilder report=new StringBuilder("Build 22 | AiLink window\n");
   report.append("dateParsed=").append(Parser.date(lines)!=null).append(" detail=").append(CalendarPlan.detail(lines)).append("\n");
   report.append("nodes=").append(nodes.size()).append(" labels=").append(lines.size()).append("\n");
   // Only metadata and recognized calendar markers; no arbitrary health or account text.
@@ -88,7 +88,7 @@ public class CaptureService extends AccessibilityService {
  private void advance(){rowScrolls=0;lastRows=null;day++;state=State.DAY;delay(800);}
  private void waitOrStop(String reason){if(++attempts>=8)stop(reason);else next=SystemClock.elapsedRealtime()+500;}
  private void step(){if(!prefs().getBoolean("auto",false)){if(state!=State.WAIT)reset();return;}long now=SystemClock.elapsedRealtime();if(now<next)return;if(started!=0&&now-started>90*60*1000L){stop("超過本次時間上限，已保留已讀資料");return;}
-  AccessibilityNodeInfo root=getRootInActiveWindow();if(root==null||!PKG.contentEquals(root.getPackageName()==null?"":root.getPackageName())){if(state!=State.WAIT)stop("離開 AiLink，已停止");else status(root==null?"Build 21：無法取得視窗":"Build 21：等待 AiLink 前景視窗");return;}
+  AccessibilityNodeInfo root=getRootInActiveWindow();if(root==null||!PKG.contentEquals(root.getPackageName()==null?"":root.getPackageName())){if(state!=State.WAIT)stop("離開 AiLink，已停止");else status(root==null?"Build 22：無法取得視窗":"Build 22：等待 AiLink 前景視窗");return;}
   List<AccessibilityNodeInfo> nodes=new ArrayList<>();List<String> lines=new ArrayList<>();walk(root,nodes,lines);Rect screen=bounds(root);if(screen.width()<100||screen.height()<100){stop("無法辨識畫面範圍");return;}
   boolean cal=CalendarPlan.calendar(lines);if(cal&&state!=State.DETAIL&&lines.stream().noneMatch(v->CalendarPlan.month(v)!=null)){visualCalendar(screen,now);return;}YearMonth visibleMonth=null;AccessibilityNodeInfo monthNode=null;for(AccessibilityNodeInfo n:nodes){YearMonth m=CalendarPlan.month(label(n));if(m!=null){if(visibleMonth!=null&&!visibleMonth.equals(m)){stop("月份不明確");return;}visibleMonth=m;monthNode=n;}}
   if(!cal && visibleMonth!=null){long days=lines.stream().map(String::trim).filter(x->x.matches("(?:[1-9]|[12][0-9]|3[01])")).distinct().count();boolean weekday=lines.stream().anyMatch(x->x.contains("週日")||x.contains("周日")||x.contains("星期日"));cal=days>=20&&weekday;}
@@ -138,6 +138,7 @@ public class CaptureService extends AccessibilityService {
  private void applyVision(List<CalendarVision.Item> items,Rect screen,android.graphics.Bitmap image){
  CalendarVision.Item header=null;YearMonth visible=null;
  for(CalendarVision.Item item:items){YearMonth m=CalendarVision.month(item.text);if(m!=null&&item.box.centerY()<screen.top+screen.height()*.40){if(visible!=null&&!visible.equals(m)){stop("畫面月份不唯一");return;}visible=m;header=item;}}
+ if(visible==null&&state!=State.WAIT&&month!=null){for(CalendarVision.Item item:items){if(item.text.startsWith("2026-")&&item.box.centerX()>screen.width()*.40&&item.box.centerX()<screen.width()*.60&&item.box.centerY()>screen.width()*.14&&item.box.centerY()<screen.width()*.38){header=item;break;}}if(header!=null){visible=state==State.PREVIOUS?targetMonth:month;log("月份 OCR 不清楚，暫用導航預期 "+visible+"，詳細頁仍須核對日期");}}
  if(visible==null){StringBuilder diagnostic=new StringBuilder("OCR items="+items.size()+" root="+screen);for(CalendarVision.Item item:items){if(item.box.centerY()>screen.top+screen.height()*.40||diagnostic.length()>1800)continue;String safe=(item.box.centerX()>screen.width()*.4&&item.box.centerX()<screen.width()*.6&&item.box.centerY()<screen.width()*.38)?item.text.replaceAll("[^\\p{L}\\p{N} /:.-]","?"):item.text.matches("[0-9０-９年 月./\\-–—−:]+")?item.text:"[other]";diagnostic.append(" | ").append(safe).append("@").append(item.box);}log(diagnostic.toString());waitOrStop("畫面辨識不到月份");return;}
  if(state==State.WAIT){if(!visible.equals(YearMonth.of(2026,12))&&!visible.equals(YearMonth.of(2026,11))){stop("請先開啟 2026 年 12 月或 11 月");return;}month=visible;day=month.getMonthValue()==11?2:1;monthsLeft=month.getMonthValue()==12?2:1;started=SystemClock.elapsedRealtime();state=State.DAY;attempts=0;}
  if(state==State.PREVIOUS){if(!visible.equals(targetMonth)){if(visible.equals(month)&&attempts<3){attempts++;int x=Math.round(screen.left+screen.width()*.350f),y=header.box.centerY();log("重試上一月左箭頭 "+x+","+y);if(!visualTap(new Rect(x-8,y-8,x+8,y+8),screen)){stop("上一月重試失敗");return;}next=SystemClock.elapsedRealtime()+1500;return;}waitOrStop("畫面月份未切換");return;}log("已確認切換至 "+visible);month=visible;day=month.getMonthValue()==11?2:1;state=State.DAY;delay(800);return;}
