@@ -40,6 +40,6 @@ android {
   }
  }
  namespace 'tw.local.ailinksync'; compileSdk 35
- defaultConfig { applicationId 'tw.local.ailinksync'; minSdk 26; targetSdk 35; versionCode 13; versionName '0.13-build8-fixed' }
+ defaultConfig { applicationId 'tw.local.ailinksync'; minSdk 26; targetSdk 35; versionCode 14; versionName '0.14-build9-fixed' }
  compileOptions { sourceCompatibility JavaVersion.VERSION_17; targetCompatibility JavaVersion.VERSION_17 }
 }
