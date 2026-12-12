@@ -49,10 +49,10 @@ public class CaptureService extends AccessibilityService {
  private void manualScan(){
   long now=SystemClock.elapsedRealtime();if(manualStart==0){exitChecks=0;manualStart=now;log("manual scan started");}if(now-manualStart>120000){endManual("timeout");return;}if(now<next)return;
   AccessibilityNodeInfo root=getRootInActiveWindow();
-  if(root==null||!PKG.equals(String.valueOf(root.getPackageName()))){if(manualDate!=null){log("window unavailable or foreign");if(++exitChecks>=4)endManual("left_window");}return;}
+  if(root==null||!PKG.equals(String.valueOf(root.getPackageName()))){if(manualDate!=null){log("window unavailable or foreign");endManual("left_window");}return;}
   List<AccessibilityNodeInfo> nodes=new ArrayList<>();List<String> lines=new ArrayList<>();walk(root,nodes,lines);
   String date=Parser.date(lines);
-  if(manualDate==null){if(!CalendarPlan.detail(lines)||date==null){status("手動掃描：詳細頁="+CalendarPlan.detail(lines)+" 日期解析="+(date!=null)+"；請回到紀錄頂部");return;}manualDate=date;manualScrolls=0;manualLast=null;Store.markDetail(this,date,"in_progress",0);}
+  if(manualDate==null){if(!CalendarPlan.detail(lines)||date==null||!lines.contains("kg")||lines.stream().noneMatch(x->x.matches("[0-9]+(?:\\.[0-9]+)?"))){status("手動掃描：詳細頁="+CalendarPlan.detail(lines)+" 日期解析="+(date!=null)+"；請回到紀錄頂部");return;}manualDate=date;manualScrolls=0;manualLast=null;Store.markDetail(this,date,"in_progress",0);}
   if(CalendarPlan.calendar(lines)||(date!=null&&!manualDate.equals(date))){log("transition calendar="+CalendarPlan.calendar(lines)+" dateChanged="+(date!=null&&!manualDate.equals(date)));if(++exitChecks>=4){Store.markDetail(this,manualDate,"transition_unverified",manualScrolls);manualDate=null;manualLast=null;manualScrolls=0;gestureTried=false;retries=0;exitChecks=0;manualStart=now;status("等待下一筆詳細紀錄，不操作日曆");}return;}exitChecks=0;
   boolean unchanged=lines.equals(manualLast);
   if(unchanged&&gestureTried&&++retries>=3){Store.markDetail(this,manualDate,"bottom_candidate",manualScrolls);status("已到疑似底部，等待切換日期");next=now+1000;return;}
@@ -69,6 +69,7 @@ public class CaptureService extends AccessibilityService {
   if(r.width()<100||r.height()<200||!PKG.equals(String.valueOf(root.getPackageName())))return false;
   android.graphics.Path p=new android.graphics.Path();float x=r.left+r.width()*(retries%2==0?.50f:.65f);p.moveTo(x,r.top+r.height()*.72f);p.lineTo(x,r.top+r.height()*.38f);
   android.accessibilityservice.GestureDescription g=new android.accessibilityservice.GestureDescription.Builder().addStroke(new android.accessibilityservice.GestureDescription.StrokeDescription(p,0,550)).build();
+  if(!prefs().getBoolean("manual_scan",false)&&!prefs().getBoolean("auto",false))return false;
   return dispatchGesture(g,new GestureResultCallback(){@Override public void onCompleted(android.accessibilityservice.GestureDescription ignored){log("gesture completed");}@Override public void onCancelled(android.accessibilityservice.GestureDescription ignored){if(prefs().getBoolean("manual_scan",false)&&session==prefs().getLong("session",0)){log("gesture cancelled; retry pending");}}},h);
  }
  private void endManual(String reason){log("manual stop: "+reason+" pages="+manualScrolls);if(manualDate!=null)Store.markDetail(this,manualDate,reason,manualScrolls);prefs().edit().putBoolean("manual_scan",false).putString("progress","單筆掃描停止："+reason+"；請核對資料，未確認完整").apply();manualDate=null;manualScrolls=0;manualLast=null;}
