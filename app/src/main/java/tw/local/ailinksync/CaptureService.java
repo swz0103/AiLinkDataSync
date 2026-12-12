@@ -10,7 +10,7 @@ public class CaptureService extends AccessibilityService {
  private static final String PKG="com.pingwang.elink";
  private final Handler h=new Handler(Looper.getMainLooper());
  private enum State { WAIT, DAY, ROW, DETAIL, RETURN, PREVIOUS }
- private State state=State.WAIT; private YearMonth month; private int day=1, scrolls=0, attempts=0; private String expected,lastPage; private long next=0,started=0; private final Set<String> visited=new HashSet<>(); private int uncertain=0, monthsLeft=1; private YearMonth targetMonth; private boolean capturedThisDetail=false; private int incompleteDetails=0; private final DetailScan scan=new DetailScan(); private int summaryCount=0; private int rowScrolls=0; private String lastRows=null;
+ private State state=State.WAIT; private YearMonth month; private int day=1, scrolls=0, attempts=0; private String expected,lastPage; private long next=0,started=0; private final Set<String> visited=new HashSet<>(); private int uncertain=0, monthsLeft=1; private YearMonth targetMonth; private boolean capturedThisDetail=false; private int incompleteDetails=0; private final DetailScan scan=new DetailScan(); private int summaryCount=0; private int bottomChecks=0; private int rowScrolls=0; private String lastRows=null;
  private final Runnable tick=new Runnable(){public void run(){try{heartbeat();checkSession();if(prefs().getBoolean("diagnostic",false))diagnose();else {diagStart=0;bestScore=-1;bestDiag="";diagPages.clear();if(prefs().getBoolean("manual_scan",false))manualScan();else {manualDate=null;manualStart=0;manualScrolls=0;manualLast=null;gestureTried=false;step();}}}catch(Exception e){stop("停止：畫面或資料處理錯誤 "+e.getClass().getSimpleName());}finally{h.postDelayed(this,450);}}};
  @Override protected void onServiceConnected(){super.onServiceConnected();prefs().edit().putBoolean("auto",false).putBoolean("manual_scan",false).putBoolean("diagnostic",false).putString("progress","待命").apply();h.removeCallbacks(tick);h.post(tick);}
  @Override public void onAccessibilityEvent(AccessibilityEvent e){}
@@ -29,7 +29,7 @@ public class CaptureService extends AccessibilityService {
   String pkg=String.valueOf(root.getPackageName());
   if(!PKG.equals(pkg)){prefs().edit().putString("diag_state","等待 AiLink 視窗（其他 App 不讀取）").apply();return;}
   List<AccessibilityNodeInfo> nodes=new ArrayList<>();List<String> lines=new ArrayList<>();walk(root,nodes,lines);
-  StringBuilder report=new StringBuilder("Build 13 | AiLink window\n");
+  StringBuilder report=new StringBuilder("Build 14 | AiLink window\n");
   report.append("dateParsed=").append(Parser.date(lines)!=null).append(" detail=").append(CalendarPlan.detail(lines)).append("\n");
   report.append("nodes=").append(nodes.size()).append(" labels=").append(lines.size()).append("\n");
   // Only metadata and recognized calendar markers; no arbitrary health or account text.
@@ -87,7 +87,7 @@ public class CaptureService extends AccessibilityService {
  private void advance(){rowScrolls=0;lastRows=null;day++;state=State.DAY;delay(800);}
  private void waitOrStop(String reason){if(++attempts>=8)stop(reason);else next=SystemClock.elapsedRealtime()+500;}
  private void step(){if(!prefs().getBoolean("auto",false)){if(state!=State.WAIT)reset();return;}long now=SystemClock.elapsedRealtime();if(now<next)return;if(started!=0&&now-started>90*60*1000L){stop("超過本次時間上限，已保留已讀資料");return;}
-  AccessibilityNodeInfo root=getRootInActiveWindow();if(root==null||!PKG.contentEquals(root.getPackageName()==null?"":root.getPackageName())){if(state!=State.WAIT)stop("離開 AiLink，已停止");else status(root==null?"Build 13：無法取得視窗":"Build 13：等待 AiLink 前景視窗");return;}
+  AccessibilityNodeInfo root=getRootInActiveWindow();if(root==null||!PKG.contentEquals(root.getPackageName()==null?"":root.getPackageName())){if(state!=State.WAIT)stop("離開 AiLink，已停止");else status(root==null?"Build 14：無法取得視窗":"Build 14：等待 AiLink 前景視窗");return;}
   List<AccessibilityNodeInfo> nodes=new ArrayList<>();List<String> lines=new ArrayList<>();walk(root,nodes,lines);Rect screen=bounds(root);if(screen.width()<100||screen.height()<100){stop("無法辨識畫面範圍");return;}
   boolean cal=CalendarPlan.calendar(lines);YearMonth visibleMonth=null;AccessibilityNodeInfo monthNode=null;for(AccessibilityNodeInfo n:nodes){YearMonth m=CalendarPlan.month(label(n));if(m!=null){if(visibleMonth!=null&&!visibleMonth.equals(m)){stop("月份不明確");return;}visibleMonth=m;monthNode=n;}}
   if(!cal && visibleMonth!=null){long days=lines.stream().map(String::trim).filter(x->x.matches("(?:[1-9]|[12][0-9]|3[01])")).distinct().count();boolean weekday=lines.stream().anyMatch(x->x.contains("週日")||x.contains("周日")||x.contains("星期日"));cal=days>=20&&weekday;}
@@ -99,12 +99,10 @@ public class CaptureService extends AccessibilityService {
     Rect mb=bounds(monthNode);Rect header=new Rect(screen.left, Math.max(screen.top,mb.top-screen.height()/30),mb.left,mb.bottom+screen.height()/30);List<AccessibilityNodeInfo> arrows=new ArrayList<>();for(AccessibilityNodeInfo n:nodes)if(CalendarPlan.previous(label(n))&&header.contains(bounds(n)))arrows.add(n);
     if(arrows.size()!=1||!click(arrows.get(0),header,screen.width()/5,screen.height()/9)){stop("無法辨識上一月按鈕，已保留資料；可手動切換月份後再開始");return;}targetMonth=month.minusMonths(1);state=State.PREVIOUS;delay(1200);return;}
    Rect grid=new Rect(screen.left,bounds(monthNode).bottom,screen.right,screen.top+(int)(screen.height()*.48));List<AccessibilityNodeInfo> candidates=new ArrayList<>();for(AccessibilityNodeInfo n:nodes)if(label(n).equals(String.valueOf(day))&&grid.contains(bounds(n)))candidates.add(n);
-   if(candidates.size()!=1||!click(candidates.get(0),grid,screen.width()/5,screen.height()/9)){stop("無法安全定位日曆日期 "+month+"/"+day+"；請勿使用猜測座標");return;}state=State.ROW;status("讀取 "+month+"/"+day);delay(1400);return;}
+   if(candidates.size()!=1||!(click(candidates.get(0),grid,screen.width()/5,screen.height()/9)||tapNode(candidates.get(0),grid))){stop("無法安全定位日曆日期 "+month+"/"+day+"；請勿使用猜測座標");return;}state=State.ROW;status("讀取 "+month+"/"+day);delay(1400);return;}
   if(state==State.ROW){Rect rows=new Rect(screen.left,screen.top+(int)(screen.height()*.38),screen.right,screen.top+(int)(screen.height()*.89));List<AccessibilityNodeInfo> candidates=new ArrayList<>();List<String> dates=new ArrayList<>();for(AccessibilityNodeInfo n:nodes){String d=CalendarPlan.row(label(n),month,day);if(d!=null&&rows.contains(bounds(n))){if(dates.contains(d)){stop("同分鐘多筆或重複節點，需人工確認");return;}dates.add(d);if(!visited.contains(d))candidates.add(n);}}
    if(candidates.isEmpty()){if(dates.isEmpty()){if(++attempts<3){next=now+650;return;}uncertain++;advance();return;}
-    AccessibilityNodeInfo list=null;for(AccessibilityNodeInfo n:nodes){Rect b=bounds(n);if(n.isScrollable()&&rows.contains(b)&&b.height()>screen.height()/12){list=n;break;}}
-    String fingerprint=dates.toString();if(list!=null&&rowScrolls<20&&!fingerprint.equals(lastRows)){lastRows=fingerprint;if(list.performAction(AccessibilityNodeInfo.ACTION_SCROLL_FORWARD)){rowScrolls++;delay(850);return;}}
-    if(rowScrolls>=20)uncertain++;advance();return;}
+    for(AccessibilityNodeInfo list:nodes){Rect b=bounds(list);if(list.isScrollable()&&rows.contains(b)&&b.height()>screen.height()/12){uncertain++;log("calendar list may contain hidden rows; no navigation scrolling");break;}}advance();return;}
    AccessibilityNodeInfo n=candidates.get(0);expected=CalendarPlan.row(label(n),month,day);
    // Calendar values are only a cross-check, never a substitute for the detail scan.
    for(AccessibilityNodeInfo parent=n;parent!=null;parent=parent.getParent()){
@@ -113,12 +111,12 @@ public class CaptureService extends AccessibilityService {
     Map<String,String> summary=SummaryParser.parse(rowLines,month,day,expected);
     if(!summary.isEmpty()){Store.merge(this,expected,summary,rowLines);summaryCount++;break;}
    }
-   if(!clickWeight(n,rows,screen)){stop("無法安全開啟量測列 "+expected);return;}state=State.DETAIL;scrolls=0;lastPage=null;capturedThisDetail=false;scan.reset();Store.markDetail(this,expected,"in_progress",0);delay(1300);return;}
+   if(!clickWeight(n,rows,screen)){stop("無法安全開啟量測列 "+expected);return;}state=State.DETAIL;scrolls=0;lastPage=null;capturedThisDetail=false;scan.reset();bottomChecks=0;Store.markDetail(this,expected,"in_progress",0);delay(1300);return;}
   if(state==State.DETAIL){if(scrolls==0&&!CalendarPlan.detail(lines)){waitOrStop("未進入可辨識詳細頁");return;}if(CalendarPlan.navigationPage(lines)){stop("詳細頁返回導航頁，已停止");return;}String date=Parser.date(lines);if(scrolls==0&&!expected.equals(date)){waitOrStop("詳細頁日期與日曆不符，已停止");return;}if(date!=null&&!expected.equals(date)){stop("量測日期改變，已停止");return;}
    Map<String,String> values=Parser.values(lines);scan.accept(lines,values);Store.merge(this,expected,values,lines);if(!values.isEmpty())capturedThisDetail=true;
    Store.markDetail(this,expected,"in_progress",scan.pages());
    if(scrolls>=40){finishDetail("scroll_limit");return;}
-   if(scan.repeated()){finishDetail("unchanged_view");return;}
+   if(scan.repeated()){if(++bottomChecks>=3){finishDetail("unchanged_view");return;}if(swipeDetail(null,root)){scrolls++;delay(1700);return;}finishDetail("scroll_rejected");return;}bottomChecks=0;
    AccessibilityNodeInfo best=null;long area=0;for(AccessibilityNodeInfo n:nodes){Rect r=bounds(n);long a=(long)r.width()*r.height();if(n.isScrollable()&&r.height()>screen.height()/5&&a>area){best=n;area=a;}}
    if(best!=null&&best.performAction(AccessibilityNodeInfo.ACTION_SCROLL_FORWARD)){scrolls++;delay(1700);return;}
    log("batch gesture fallback node="+(best!=null));if(swipeDetail(best,root)){scrolls++;delay(1700);}else finishDetail("scroll_rejected");}
@@ -130,10 +128,11 @@ public class CaptureService extends AccessibilityService {
    List<AccessibilityNodeInfo> ns=new ArrayList<>();List<String> ls=new ArrayList<>();walk(parent,ns,ls);
    List<AccessibilityNodeInfo> weights=new ArrayList<>();
    for(AccessibilityNodeInfo candidate:ns){String l=label(candidate);Rect cb=bounds(candidate);if(l.matches("[0-9]+(?:\\.[0-9]+)?\\s*kg")&&cb.centerX()<screen.left+screen.width()/3)weights.add(candidate);}
-   if(weights.size()==1&&click(weights.get(0),rows,screen.width(),screen.height()/3)){log("opened row via weight");return true;}
+   if(weights.isEmpty()){for(AccessibilityNodeInfo candidate:ns){Rect cb=bounds(candidate);if(!label(candidate).matches("[0-9]+(?:\\.[0-9]+)?")||cb.centerX()>=screen.left+screen.width()/3)continue;for(AccessibilityNodeInfo unit:ns){Rect ub=bounds(unit);if(label(unit).equalsIgnoreCase("kg")&&Math.abs(ub.centerY()-cb.centerY())<Math.max(cb.height(),ub.height())&&ub.left>=cb.right-screen.width()/30&&ub.left-cb.right<screen.width()/8){weights.add(candidate);break;}}}}if(weights.size()==1){AccessibilityNodeInfo weight=weights.get(0);if(click(weight,rows,screen.width(),screen.height()/3)||tapNode(weight,rows)){log("opened row via weight");return true;}}
   }
   return click(dateNode,rows,screen.width(),screen.height()/3);
  }
+ private boolean tapNode(AccessibilityNodeInfo n,Rect area){Rect b=bounds(n);if(b.isEmpty()||!area.contains(b)||!prefs().getBoolean("auto",false))return false;AccessibilityNodeInfo active=getRootInActiveWindow();if(active==null||!PKG.equals(String.valueOf(active.getPackageName())))return false;List<AccessibilityNodeInfo> ns=new ArrayList<>();List<String> ls=new ArrayList<>();walk(active,ns,ls);if(!CalendarPlan.calendar(ls))return false;android.graphics.Path path=new android.graphics.Path();path.moveTo(b.exactCenterX(),b.exactCenterY());return dispatchGesture(new android.accessibilityservice.GestureDescription.Builder().addStroke(new android.accessibilityservice.GestureDescription.StrokeDescription(path,0,90)).build(),null,h);}
  private boolean navigateToCalendar(List<AccessibilityNodeInfo> nodes,List<String> lines,Rect screen){
   String target=null;Rect area=new Rect(screen);
   if(lines.contains("Home")){target="八電極體脂秤";area.bottom=screen.top+screen.height()/2;}
