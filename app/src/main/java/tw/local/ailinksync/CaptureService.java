@@ -91,7 +91,7 @@ public class CaptureService extends AccessibilityService {
   List<AccessibilityNodeInfo> nodes=new ArrayList<>();List<String> lines=new ArrayList<>();walk(root,nodes,lines);Rect screen=bounds(root);if(screen.width()<100||screen.height()<100){stop("無法辨識畫面範圍");return;}
   boolean cal=CalendarPlan.calendar(lines);YearMonth visibleMonth=null;AccessibilityNodeInfo monthNode=null;for(AccessibilityNodeInfo n:nodes){YearMonth m=CalendarPlan.month(label(n));if(m!=null){if(visibleMonth!=null&&!visibleMonth.equals(m)){stop("月份不明確");return;}visibleMonth=m;monthNode=n;}}
   if(!cal && visibleMonth!=null){long days=lines.stream().map(String::trim).filter(x->x.matches("(?:[1-9]|[12][0-9]|3[01])")).distinct().count();boolean weekday=lines.stream().anyMatch(x->x.contains("週日")||x.contains("周日")||x.contains("星期日"));cal=days>=20&&weekday;}
-  if(state==State.WAIT){if(!cal||visibleMonth==null){if(navigateToCalendar(nodes,lines,screen)){next=now+1800;return;}status("等待日曆：可見節點 "+nodes.size()+"，文字 "+lines.size()+"，月份 "+(visibleMonth==null?"未辨識":"已辨識")+"，數據對比 "+(cal?"已辨識":"未辨識")+"，日期節點 "+lines.stream().filter(x->x.matches("[0-9]{1,2}")).count());return;}month=visibleMonth;monthsLeft=Math.max(1,Math.min(24,prefs().getInt("months",1)));started=now;state=State.DAY;status("開始擷取 "+month);}
+  if(state==State.WAIT){if(!cal||visibleMonth==null){if(navigateToCalendar(nodes,lines,screen)){next=now+1800;return;}status("等待日曆：可見節點 "+nodes.size()+"，文字 "+lines.size()+"，月份 "+(visibleMonth==null?"未辨識":"已辨識")+"，數據對比 "+(cal?"已辨識":"未辨識")+"，日期節點 "+lines.stream().filter(x->x.matches("[0-9]{1,2}")).count());return;}attempts=0;month=visibleMonth;monthsLeft=Math.max(1,Math.min(24,prefs().getInt("months",1)));started=now;state=State.DAY;status("開始擷取 "+month);}
   if(state==State.DAY||state==State.ROW||state==State.RETURN){if(!cal||!month.equals(visibleMonth)){waitOrStop("日曆或月份改變，已停止");return;}}
   if(state==State.PREVIOUS){if(!cal||!targetMonth.equals(visibleMonth)){waitOrStop("未確認已切換至 "+targetMonth);return;}month=visibleMonth;day=1;state=State.DAY;delay(800);return;}
   if(state==State.RETURN){state=State.ROW;delay(1000);return;}
@@ -141,7 +141,17 @@ public class CaptureService extends AccessibilityService {
   else if(lines.contains("歷史記錄")||lines.contains("历史记录")){target="日曆";area.left=screen.left+(int)(screen.width()*.75);area.bottom=screen.top+screen.height()/8;}
   if(target==null)return false;
   List<AccessibilityNodeInfo> matches=new ArrayList<>();for(AccessibilityNodeInfo n:nodes){String l=label(n);if(area.contains(bounds(n))&&(l.equals(target)||l.equals("日历")&&target.equals("日曆")||l.equals("记录")&&target.equals("記錄")||target.equals("八電極體脂秤")&&l.startsWith(target)))matches.add(n);}
-  if(matches.size()==1&&click(matches.get(0),area,screen.width(),screen.height()/3)){log("navigation click: "+target);return true;}return false;
+  if(matches.size()==1&&click(matches.get(0),area,screen.width(),screen.height()/3)){log("navigation click: "+target);return true;}
+  if(!target.equals("日曆")||!prefs().getBoolean("auto",false)||!(lines.contains("歷史記錄")||lines.contains("历史记录"))||CalendarPlan.calendar(lines))return false;
+  AccessibilityNodeInfo active=getRootInActiveWindow();if(active==null||!PKG.equals(String.valueOf(active.getPackageName()))||!bounds(active).equals(screen))return false;
+  List<AccessibilityNodeInfo> freshNodes=new ArrayList<>();List<String> freshLines=new ArrayList<>();walk(active,freshNodes,freshLines);
+  if(!(freshLines.contains("歷史記錄")||freshLines.contains("历史记录"))||CalendarPlan.calendar(freshLines))return false;
+  if(++attempts>3){stop("日曆圖示點擊三次仍未確認進入日曆");return false;}
+  float x=screen.left+screen.width()*.937f,y=screen.top+screen.height()*.036f;
+  android.graphics.Path tap=new android.graphics.Path();tap.moveTo(x,y);
+  android.accessibilityservice.GestureDescription g=new android.accessibilityservice.GestureDescription.Builder().addStroke(new android.accessibilityservice.GestureDescription.StrokeDescription(tap,0,90)).build();
+  log("calendar coordinate tap attempt="+attempts);
+  return dispatchGesture(g,new GestureResultCallback(){@Override public void onCompleted(android.accessibilityservice.GestureDescription ignored){log("calendar tap completed");}@Override public void onCancelled(android.accessibilityservice.GestureDescription ignored){log("calendar tap cancelled");}},h);
  }
  private void finishDetail(String reason){Store.markDetail(this,expected,reason,scan.pages());if(!reason.equals("end_candidate"))incompleteDetails++;if(!capturedThisDetail){stop("詳細頁沒有可讀數值："+expected);return;}visited.add(expected);if(!performGlobalAction(GLOBAL_ACTION_BACK)){stop("無法返回日曆");return;}state=State.RETURN;delay(1100);}
 }
