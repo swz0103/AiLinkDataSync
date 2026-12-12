@@ -1,5 +1,5 @@
 plugins { id 'com.android.application' }
 android { namespace 'tw.local.ailinksync'; compileSdk 35
- defaultConfig { applicationId 'tw.local.ailinksync'; minSdk 26; targetSdk 35; versionCode 9; versionName '0.9-build5' }
+ defaultConfig { applicationId 'tw.local.ailinksync'; minSdk 26; targetSdk 35; versionCode 10; versionName '0.10-build6' }
  compileOptions { sourceCompatibility JavaVersion.VERSION_17; targetCompatibility JavaVersion.VERSION_17 }
 }
