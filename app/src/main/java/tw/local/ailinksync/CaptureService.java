@@ -68,8 +68,8 @@ public class CaptureService extends AccessibilityService {
   Rect screen=bounds(root),r=node==null?new Rect(screen):bounds(node);
   if(!screen.contains(r)||r.height()<screen.height()/2||r.width()<screen.width()/2)r=new Rect(screen);
   if(r.width()<100||r.height()<200||!PKG.equals(String.valueOf(root.getPackageName())))return false;
-  android.graphics.Path p=new android.graphics.Path();float x=r.left+r.width()*(retries%2==0?.50f:.65f);p.moveTo(x,r.top+r.height()*.72f);p.lineTo(x,r.top+r.height()*.38f);
-  android.accessibilityservice.GestureDescription g=new android.accessibilityservice.GestureDescription.Builder().addStroke(new android.accessibilityservice.GestureDescription.StrokeDescription(p,0,550)).build();
+  android.graphics.Path p=new android.graphics.Path();float x=r.left+r.width()*(retries%2==0?.50f:.65f);boolean gentle=prefs().getBoolean("auto",false)&&scrolls<2;p.moveTo(x,r.top+r.height()*.72f);p.lineTo(x,r.top+r.height()*(gentle?.50f:.38f));
+  android.accessibilityservice.GestureDescription g=new android.accessibilityservice.GestureDescription.Builder().addStroke(new android.accessibilityservice.GestureDescription.StrokeDescription(p,0,gentle?950:550)).build();
   if(!prefs().getBoolean("manual_scan",false)&&!prefs().getBoolean("auto",false))return false;
   List<AccessibilityNodeInfo> guardNodes=new ArrayList<>();List<String> guardLines=new ArrayList<>();walk(root,guardNodes,guardLines);if(CalendarPlan.navigationPage(guardLines)){log("gesture blocked: navigation page");return false;}
   return dispatchGesture(g,new GestureResultCallback(){@Override public void onCompleted(android.accessibilityservice.GestureDescription ignored){log("gesture completed");}@Override public void onCancelled(android.accessibilityservice.GestureDescription ignored){if(prefs().getBoolean("manual_scan",false)&&session==prefs().getLong("session",0)){log("gesture cancelled; retry pending");}}},h);
@@ -117,10 +117,10 @@ public class CaptureService extends AccessibilityService {
    Map<String,String> values=Parser.values(lines);scan.accept(lines,values);Store.merge(this,expected,values,lines);if(!values.isEmpty())capturedThisDetail=true;
    Store.markDetail(this,expected,"in_progress",scan.pages());
    if(scrolls>=40){finishDetail("scroll_limit");return;}
-   if(scan.repeated()){if(++bottomChecks>=1){finishDetail("unchanged_view");return;}if(swipeDetail(null,root)){scrolls++;delay(1700);return;}finishDetail("scroll_rejected");return;}bottomChecks=0;
+   if(scan.repeated()){if(++bottomChecks>=1){finishDetail("unchanged_view");return;}if(swipeDetail(null,root)){scrolls++;delay(scrolls<=2?2600:1700);return;}finishDetail("scroll_rejected");return;}bottomChecks=0;
    AccessibilityNodeInfo best=null;long area=0;for(AccessibilityNodeInfo n:nodes){Rect r=bounds(n);long a=(long)r.width()*r.height();if(n.isScrollable()&&r.height()>screen.height()/5&&a>area){best=n;area=a;}}
-   if(best!=null&&best.performAction(AccessibilityNodeInfo.ACTION_SCROLL_FORWARD)){scrolls++;delay(1700);return;}
-   log("batch gesture fallback node="+(best!=null));if(swipeDetail(best,root)){scrolls++;delay(1700);}else finishDetail("scroll_rejected");}
+   if(scrolls>=2&&best!=null&&best.performAction(AccessibilityNodeInfo.ACTION_SCROLL_FORWARD)){scrolls++;delay(scrolls<=2?2600:1700);return;}
+   log("batch gesture fallback node="+(best!=null));if(swipeDetail(best,root)){scrolls++;delay(scrolls<=2?2600:1700);}else finishDetail("scroll_rejected");}
 
  }
  private void visualCalendar(Rect screen,long now){
