@@ -8,6 +8,7 @@ import java.time.YearMonth;
 import java.util.*;
 public class CaptureService extends AccessibilityService {
  private static final String PKG="com.pingwang.elink";
+ private final CalendarVision vision=new CalendarVision(); private boolean visionPending=false; private long visionAt=0; private List<CalendarVision.Item> visionItems=Collections.emptyList(); private long visionSession=-1;
  private final Handler h=new Handler(Looper.getMainLooper());
  private enum State { WAIT, DAY, ROW, DETAIL, RETURN, PREVIOUS }
  private State state=State.WAIT; private YearMonth month; private int day=1, scrolls=0, attempts=0; private String expected,lastPage; private long next=0,started=0; private final Set<String> visited=new HashSet<>(); private int uncertain=0, monthsLeft=1; private YearMonth targetMonth; private boolean capturedThisDetail=false; private int incompleteDetails=0; private final DetailScan scan=new DetailScan(); private int summaryCount=0; private int bottomChecks=0; private int rowScrolls=0; private String lastRows=null;
@@ -15,7 +16,7 @@ public class CaptureService extends AccessibilityService {
  @Override protected void onServiceConnected(){super.onServiceConnected();prefs().edit().putBoolean("auto",false).putBoolean("manual_scan",false).putBoolean("diagnostic",false).putString("progress","待命").apply();h.removeCallbacks(tick);h.post(tick);}
  @Override public void onAccessibilityEvent(AccessibilityEvent e){}
  @Override public void onInterrupt(){stop("服務中斷");}
- @Override public void onDestroy(){h.removeCallbacks(tick);stop("服務已停止");super.onDestroy();}
+ @Override public void onDestroy(){h.removeCallbacks(tick);vision.close();stop("服務已停止");super.onDestroy();}
  private long session=-1; private int retries=0;
  private void checkSession(){long id=prefs().getLong("session",0);if(id!=session){session=id;reset();next=0;manualStart=0;manualDate=null;manualLast=null;manualScrolls=0;gestureTried=false;retries=0;diagStart=0;diagPages.clear();bestDiag="";}}
  private void log(String message){String old=prefs().getString("run_log","");if(old.length()>24000)old=old.substring(old.length()-20000);prefs().edit().putString("run_log",old+"\n"+SystemClock.elapsedRealtime()+" "+message).apply();}
@@ -29,7 +30,7 @@ public class CaptureService extends AccessibilityService {
   String pkg=String.valueOf(root.getPackageName());
   if(!PKG.equals(pkg)){prefs().edit().putString("diag_state","等待 AiLink 視窗（其他 App 不讀取）").apply();return;}
   List<AccessibilityNodeInfo> nodes=new ArrayList<>();List<String> lines=new ArrayList<>();walk(root,nodes,lines);
-  StringBuilder report=new StringBuilder("Build 14 | AiLink window\n");
+  StringBuilder report=new StringBuilder("Build 15 | AiLink window\n");
   report.append("dateParsed=").append(Parser.date(lines)!=null).append(" detail=").append(CalendarPlan.detail(lines)).append("\n");
   report.append("nodes=").append(nodes.size()).append(" labels=").append(lines.size()).append("\n");
   // Only metadata and recognized calendar markers; no arbitrary health or account text.
@@ -87,9 +88,9 @@ public class CaptureService extends AccessibilityService {
  private void advance(){rowScrolls=0;lastRows=null;day++;state=State.DAY;delay(800);}
  private void waitOrStop(String reason){if(++attempts>=8)stop(reason);else next=SystemClock.elapsedRealtime()+500;}
  private void step(){if(!prefs().getBoolean("auto",false)){if(state!=State.WAIT)reset();return;}long now=SystemClock.elapsedRealtime();if(now<next)return;if(started!=0&&now-started>90*60*1000L){stop("超過本次時間上限，已保留已讀資料");return;}
-  AccessibilityNodeInfo root=getRootInActiveWindow();if(root==null||!PKG.contentEquals(root.getPackageName()==null?"":root.getPackageName())){if(state!=State.WAIT)stop("離開 AiLink，已停止");else status(root==null?"Build 14：無法取得視窗":"Build 14：等待 AiLink 前景視窗");return;}
+  AccessibilityNodeInfo root=getRootInActiveWindow();if(root==null||!PKG.contentEquals(root.getPackageName()==null?"":root.getPackageName())){if(state!=State.WAIT)stop("離開 AiLink，已停止");else status(root==null?"Build 15：無法取得視窗":"Build 15：等待 AiLink 前景視窗");return;}
   List<AccessibilityNodeInfo> nodes=new ArrayList<>();List<String> lines=new ArrayList<>();walk(root,nodes,lines);Rect screen=bounds(root);if(screen.width()<100||screen.height()<100){stop("無法辨識畫面範圍");return;}
-  boolean cal=CalendarPlan.calendar(lines);YearMonth visibleMonth=null;AccessibilityNodeInfo monthNode=null;for(AccessibilityNodeInfo n:nodes){YearMonth m=CalendarPlan.month(label(n));if(m!=null){if(visibleMonth!=null&&!visibleMonth.equals(m)){stop("月份不明確");return;}visibleMonth=m;monthNode=n;}}
+  boolean cal=CalendarPlan.calendar(lines);if(cal&&state!=State.DETAIL&&lines.stream().noneMatch(v->CalendarPlan.month(v)!=null)){visualCalendar(screen,now);return;}YearMonth visibleMonth=null;AccessibilityNodeInfo monthNode=null;for(AccessibilityNodeInfo n:nodes){YearMonth m=CalendarPlan.month(label(n));if(m!=null){if(visibleMonth!=null&&!visibleMonth.equals(m)){stop("月份不明確");return;}visibleMonth=m;monthNode=n;}}
   if(!cal && visibleMonth!=null){long days=lines.stream().map(String::trim).filter(x->x.matches("(?:[1-9]|[12][0-9]|3[01])")).distinct().count();boolean weekday=lines.stream().anyMatch(x->x.contains("週日")||x.contains("周日")||x.contains("星期日"));cal=days>=20&&weekday;}
   if(state==State.WAIT){if(!cal||visibleMonth==null){if(navigateToCalendar(nodes,lines,screen)){next=now+1800;return;}status("等待日曆：可見節點 "+nodes.size()+"，文字 "+lines.size()+"，月份 "+(visibleMonth==null?"未辨識":"已辨識")+"，數據對比 "+(cal?"已辨識":"未辨識")+"，日期節點 "+lines.stream().filter(x->x.matches("[0-9]{1,2}")).count());return;}attempts=0;month=visibleMonth;monthsLeft=Math.max(1,Math.min(24,prefs().getInt("months",1)));started=now;state=State.DAY;status("開始擷取 "+month);}
   if(state==State.DAY||state==State.ROW||state==State.RETURN){if(!cal||!month.equals(visibleMonth)){waitOrStop("日曆或月份改變，已停止");return;}}
@@ -122,6 +123,32 @@ public class CaptureService extends AccessibilityService {
    log("batch gesture fallback node="+(best!=null));if(swipeDetail(best,root)){scrolls++;delay(1700);}else finishDetail("scroll_rejected");}
 
  }
+ private void visualCalendar(Rect screen,long now){
+ if(android.os.Build.VERSION.SDK_INT<30){stop("自訂月曆需要 Android 11 以上");return;}
+ if(visionPending||now-visionAt<1200)return;visionPending=true;visionAt=now;long token=session;
+ takeScreenshot(android.view.Display.DEFAULT_DISPLAY,getMainExecutor(),new TakeScreenshotCallback(){
+ public void onFailure(int error){visionPending=false;stop("月曆截圖失敗："+error);}
+ public void onSuccess(ScreenshotResult shot){
+ android.hardware.HardwareBuffer buffer=shot.getHardwareBuffer();android.graphics.Bitmap bitmap=null;
+ try{android.graphics.Bitmap hardware=android.graphics.Bitmap.wrapHardwareBuffer(buffer,shot.getColorSpace());if(hardware!=null){bitmap=hardware.copy(android.graphics.Bitmap.Config.ARGB_8888,false);hardware.recycle();}}finally{buffer.close();}
+ if(bitmap==null){visionPending=false;stop("無法讀取月曆截圖");return;}
+ vision.read(bitmap,items->{visionPending=false;if(token!=session||!prefs().getBoolean("auto",false))return;AccessibilityNodeInfo root=getRootInActiveWindow();if(root==null||!PKG.equals(String.valueOf(root.getPackageName())))return;List<AccessibilityNodeInfo> ns=new ArrayList<>();List<String> ls=new ArrayList<>();walk(root,ns,ls);if(!CalendarPlan.calendar(ls))return;applyVision(items,screen);},()->{visionPending=false;if(token==session)stop("離線月曆辨識失敗");});
+ }});
+ }
+ private void applyVision(List<CalendarVision.Item> items,Rect screen){
+ CalendarVision.Item header=null;YearMonth visible=null;
+ for(CalendarVision.Item item:items){YearMonth m=CalendarVision.month(item.text);if(m!=null&&item.box.centerY()<screen.top+screen.height()*.28){if(visible!=null&&!visible.equals(m)){stop("畫面月份不唯一");return;}visible=m;header=item;}}
+ if(visible==null){waitOrStop("畫面辨識不到月份");return;}
+ if(state==State.WAIT){month=visible;monthsLeft=Math.max(1,Math.min(24,prefs().getInt("months",1)));started=SystemClock.elapsedRealtime();state=State.DAY;attempts=0;}
+ if(state==State.PREVIOUS){if(!visible.equals(targetMonth)){waitOrStop("畫面月份未切換");return;}month=visible;day=1;state=State.DAY;delay(800);return;}
+ if(!visible.equals(month)){stop("畫面月份不符");return;}
+ if(state==State.RETURN){state=State.ROW;delay(900);return;}
+ if(state==State.DAY){
+ if(day>month.lengthOfMonth()){if(--monthsLeft==0){stop("畫面月曆遍歷結束：已讀 "+visited.size()+" 筆；未確認日期 "+uncertain+"；未確認底部 "+incompleteDetails);return;}CalendarVision.Item arrow=CalendarVision.previous(items,header,screen);if(arrow==null){stop("無法辨識上一月箭頭，請手動切換月份");return;}if(!visualTap(arrow.box,screen)){stop("上一月點擊失敗");return;}targetMonth=month.minusMonths(1);state=State.PREVIOUS;delay(1500);return;}
+ CalendarVision.Item cell=CalendarVision.day(items,header,screen,day);if(cell==null){waitOrStop("畫面日期無法唯一辨識："+day);return;}if(!visualTap(cell.box,screen)){stop("日期點擊失敗");return;}state=State.ROW;status("畫面辨識讀取 "+month+"/"+day);delay(1500);return;}
+ if(state==State.ROW){List<CalendarVision.Item> rows=CalendarVision.rows(items,month,day,screen);for(CalendarVision.Item row:rows){String d=CalendarPlan.row(row.text,month,day);if(visited.contains(d))continue;CalendarVision.Item weight=CalendarVision.weight(items,row,screen);if(weight==null){waitOrStop("無法辨識量測列體重");return;}expected=d;if(!visualTap(weight.box,screen)){stop("體重點擊失敗");return;}state=State.DETAIL;scrolls=0;lastPage=null;capturedThisDetail=false;scan.reset();bottomChecks=0;Store.markDetail(this,expected,"in_progress",0);delay(1500);return;}if(rows.isEmpty()){if(++attempts<3){next=SystemClock.elapsedRealtime()+800;return;}uncertain++;}advance();}
+ }
+ private boolean visualTap(Rect b,Rect screen){if(!screen.contains(b)||b.isEmpty()||!prefs().getBoolean("auto",false))return false;AccessibilityNodeInfo root=getRootInActiveWindow();if(root==null||!PKG.equals(String.valueOf(root.getPackageName())))return false;List<AccessibilityNodeInfo> ns=new ArrayList<>();List<String> ls=new ArrayList<>();walk(root,ns,ls);if(!CalendarPlan.calendar(ls))return false;android.graphics.Path path=new android.graphics.Path();path.moveTo(b.exactCenterX(),b.exactCenterY());return dispatchGesture(new android.accessibilityservice.GestureDescription.Builder().addStroke(new android.accessibilityservice.GestureDescription.StrokeDescription(path,0,90)).build(),null,h);}
  private boolean clickWeight(AccessibilityNodeInfo dateNode,Rect rows,Rect screen){
   for(AccessibilityNodeInfo parent=dateNode;parent!=null;parent=parent.getParent()){
    Rect b=bounds(parent);if(!rows.contains(b)||b.height()>screen.height()/3)break;

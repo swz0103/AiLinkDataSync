@@ -40,6 +40,8 @@ android {
   }
  }
  namespace 'tw.local.ailinksync'; compileSdk 35
- defaultConfig { applicationId 'tw.local.ailinksync'; minSdk 26; targetSdk 35; versionCode 19; versionName '0.19-build14-fixed' }
+ defaultConfig { applicationId 'tw.local.ailinksync'; minSdk 26; targetSdk 35; versionCode 20; versionName '0.20-build15-fixed' }
  compileOptions { sourceCompatibility JavaVersion.VERSION_17; targetCompatibility JavaVersion.VERSION_17 }
 }
+
+dependencies { implementation 'com.google.mlkit:text-recognition-chinese:16.0.1' }
