@@ -68,6 +68,14 @@ jobs:
           for sym in Java_com_holtek_libHTBodyfat_HTBodyResultAllBody_native_1getbodyfat _Z21peopleImpedanceCheck1ihi; do
             aarch64-linux-gnu-objdump -d --disassemble="$sym" holtek.so
           done
+      - name: Trace body composition calculation and profile validation
+        run: |
+          set -eu
+          for sym in Java_com_holtek_libHTBodyfat_HTBodyResultAllBody_native_1checkbody Java_com_holtek_libHTBodyfat_HTBodyResultAllBody_native_1calcu_1bodys _Z21getBodyfatPercentage1v; do
+            aarch64-linux-gnu-objdump -d --disassemble="$sym" holtek.so
+          done > holtek-calculation.txt
+          cat holtek-calculation.txt
+          aarch64-linux-gnu-objdump -s -j .rodata holtek.so > holtek-constants.txt
       - uses: actions/upload-artifact@v4
         with:
           name: eight-algorithm-inspection
@@ -77,3 +85,5 @@ jobs:
             holtek-bytecode.txt
             holtek-symbols.txt
             holtek-disassembly.txt
+            holtek-calculation.txt
+            holtek-constants.txt
