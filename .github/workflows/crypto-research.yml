@@ -27,6 +27,10 @@ jobs:
           cat utils.txt
           readelf -h -d -Ws native.so > native-symbols.txt
           grep -E 'NEEDED|mcuEncrypt|JNI_OnLoad' native-symbols.txt || true
+          sudo apt-get update -qq
+          sudo apt-get install -y -qq binutils-aarch64-linux-gnu
+          aarch64-linux-gnu-objdump -d native.so > native-disassembly.txt
+          sed -n '/<Java_com_pinwang_ailinkble_AiLinkPwdUtil_mcuEncrypt>:/,/^$/p' native-disassembly.txt
           cat commands.txt
           grep -A100 'mcuEncrypt(' bytecode.txt || true
       - uses: actions/upload-artifact@v4
@@ -37,3 +41,4 @@ jobs:
             commands.txt
             utils.txt
             native-symbols.txt
+            native-disassembly.txt
