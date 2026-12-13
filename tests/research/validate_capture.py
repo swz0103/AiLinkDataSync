@@ -1,0 +1,57 @@
+"""Offline structural validation of 0.44 exports; never uploads or extracts files."""
+import json, re, sys, zipfile, uuid, math
+from datetime import datetime
+
+def validate(path):
+    with zipfile.ZipFile(path) as z:
+        names=z.namelist()
+        if len(names)!=len(set(names)) or set(names)-{"measurement.json","raw-session.txt","report.pdf","report.image"}:
+            raise ValueError("unexpected archive entries")
+        for i in z.infolist():
+            if i.file_size > (20*1024*1024 if i.filename.startswith("report.") else 32768):
+                raise ValueError("entry too large")
+        m=json.loads(z.read("measurement.json"))
+        raw=z.read("raw-session.txt").decode("utf-8").strip()
+        def field(k):
+            match=re.search(r"(?:^| )"+re.escape(k)+r"=([^ ]+)",raw)
+            return match.group(1) if match else None
+        if m["schema"]!="ailink-research-pair-v1" or "\n" in raw or "\r" in raw:
+            raise ValueError("schema or raw record")
+        uuid.UUID(m["recordId"])
+        datetime.fromisoformat(m["capturedAt"].replace("Z","+00:00"))
+        if raw.split(" ",1)[0]!=m["capturedAt"] or field("recordId")!=m["recordId"] or field("source")!=m["source"]:
+            raise ValueError("record mismatch")
+        if field("singleFrequencyReady")!="true" or field("algorithm")!="1" or m["algorithmId"]!=1:
+            raise ValueError("incomplete or unsupported measurement")
+        if not math.isfinite(m["weightKg"]) or not 0<m["weightKg"]<=500 or float(field("kg"))!=m["weightKg"]:
+            raise ValueError("weight mismatch")
+        for key in ("cid","vid","pid"):
+            value=m[key]
+            if value!="unknown" and not re.fullmatch("[0-9A-Fa-f]{4}",value):
+                raise ValueError("identity format")
+            if value!=(field("identity"+key.upper()) or "unknown"):
+                raise ValueError("identity mismatch")
+        match=re.search(r" algorithmInput=\[([^\]]+)\]",raw)
+        if not match: raise ValueError("missing ADC")
+        adc=[int(x) for x in match.group(1).split(",")]
+        if len(adc)!=5 or any(not 0<=x<=0xffffffff for x in adc) or adc!=m["adc"]:
+            raise ValueError("ADC mismatch")
+        if m["adcOrder"]!=["body","leftArm","leftLeg","rightArm","rightLeg"]:
+            raise ValueError("ADC order")
+        if m["frequencyHz"] is not None or m["physicalQuantity"]!="UNVERIFIED" or m["pathVerified"] is not False:
+            raise ValueError("unsupported physical claims")
+        relation=m["referenceRelation"]
+        if relation not in ("REPEAT_MEASUREMENT","SAME_SESSION_USER_CONFIRMED","UNKNOWN"):
+            raise ValueError("reference relation")
+        report=m["referenceFile"]
+        attachments=set(names)-{"measurement.json","raw-session.txt"}
+        if attachments!=({report} if report else set()) or (relation=="SAME_SESSION_USER_CONFIRMED" and not report):
+            raise ValueError("reference attachment mismatch")
+        if report and not z.getinfo(report).file_size: raise ValueError("empty report")
+        return {"structure":"PASS","relation":relation,"physicalCalibration":"UNVERIFIED","vendorEquivalence":"UNVERIFIED"}
+
+if __name__=="__main__":
+    try:
+        print(json.dumps(validate(sys.argv[1])))
+    except (ValueError, KeyError, TypeError, OSError, zipfile.BadZipFile):
+        sys.exit("Invalid research archive; no measurement values printed.")

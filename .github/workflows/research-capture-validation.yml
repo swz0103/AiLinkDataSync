@@ -1,0 +1,8 @@
+name: Research capture validation
+on: [push, pull_request]
+jobs:
+  synthetic:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - run: python3 tests/research/test_validate_capture.py
