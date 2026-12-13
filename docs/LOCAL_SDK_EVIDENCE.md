@@ -21,3 +21,7 @@ DEX code-unit offsets (instruction-boundary traversal):
 - APK arm64 libBodyfat_SDK.so SHA-256 `5bcc8f0f3e2d2c56e710cb744f42d9455020ec100ac9f2d0a6162bab259c5561`; presence alone does not establish eight-electrode equivalence. Candidate output must remain diagnostic only.
 
 Protocol fixture tests are not validation of the body-composition algorithm. No server request is made.
+
+## Native ELF fingerprint comparison (2026-12-13)
+
+The user-provided AiLink 2.11.02 ARM64 libBodyfat_SDK.so is 52,880 bytes, SHA-256 5bcc8f0f3e2d2c56e710cb744f42d9455020ec100ac9f2d0a6162bab259c5561. Public SDK pinned at 4b0e1825576b5e51328a7a8e34460310d500d595 is 235,280 bytes, SHA-256 61ac5f894bf72758eda97aca530f2c197b739131379658bd6b27457320c41438. The latter contains additional debug and symbol sections. Independently computed SHA-256 values match for .text (20000 bytes), .rodata (1120), .data (2024), .dynsym (5736), .dynstr (10490), .rela.dyn (2472), .got (872). This establishes byte identity for these sections only, not whole-file identity, runtime execution equivalence, or equivalence to the eight-electrode HTTP algorithm. The public SDK bytes were fetched through GitHub in base64 and their full hash matches the existing research CI log. APK bytes were inspected locally. No native binary or private measurement committed. tests/verify_holtek_elf.py enforces the seven observed APK fingerprints against the pinned public binary in research CI. No native execution or Health Connect integration is authorized by this check.

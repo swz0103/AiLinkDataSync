@@ -6,6 +6,7 @@ on:
       - '.github/workflows/eight-algorithm-research.yml'
       - 'app/src/main/java/tw/local/ailinksync/Holtek*.java'
       - 'tests/Holtek*.java'
+      - 'tests/verify_holtek_elf.py'
 permissions:
   contents: read
 jobs:
@@ -61,6 +62,8 @@ jobs:
           readelf -h -d -Ws holtek.so > holtek-symbols.txt
           grep -iE 'NEEDED|decode|impedance|getbodyfat|checkbody|adc|calcu' holtek-symbols.txt || true
           javap -p -c -classpath HTBodyfat_SDK.jar com.holtek.libHTBodyfat.HTBodyBasicInfo
+      - name: Compare native core with AiLink 2.11.02 APK fingerprints
+        run: python3 tests/verify_holtek_elf.py holtek.so
       - name: Trace native impedance validation
         run: |
           set -eu
