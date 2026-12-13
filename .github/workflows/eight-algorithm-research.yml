@@ -106,6 +106,18 @@ jobs:
           set -eu
           readelf -rW holtek.so | grep -Ei '000000000001b(d|e|f)[0-9a-f]{2}' || true
           readelf -Ws holtek.so | grep -Ei 'height|weight|age|sex|gender|bmi' || true
+      - name: Identify exact regression global inputs
+        run: |
+          set -eu
+          python3 - <<'PY'
+          import subprocess
+          reloc = subprocess.check_output(['readelf','-rW','holtek.so'],text=True)
+          for offset in [3728,3864,3392,3904,3752,3408]:
+              addr=0x1b000+offset
+              rows=[line for line in reloc.splitlines() if line.split() and line.split()[0]==format(addr,'016x')]
+              assert len(rows)==1, (hex(addr),rows)
+              print(hex(addr),rows[0])
+          PY
       - uses: actions/upload-artifact@v4
         with:
           name: eight-algorithm-inspection
