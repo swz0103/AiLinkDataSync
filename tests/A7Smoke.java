@@ -1,0 +1,2 @@
+package tw.local.ailinksync;
+public class A7Smoke {public static void main(String[] args)throws Exception{byte[] cid={0,19};String mac="01:02:03:04:05:06";byte[] plain=A7Codec.hex("010100034A1000");byte[] enc=A7Codec.local(cid,plain,mac);if(!A7Codec.hex(enc).equals("06170513490207"))throw new AssertionError(A7Codec.hex(enc));if(!java.util.Arrays.equals(plain,A7Codec.local(cid,enc,mac)))throw new AssertionError();System.out.println(A7Codec.describePlain(plain));}}

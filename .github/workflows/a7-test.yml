@@ -1,0 +1,14 @@
+name: A7 decoder smoke test
+on: [push, workflow_dispatch]
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+      - run: |
+          javac -d /tmp/a7 app/src/main/java/tw/local/ailinksync/A7Codec.java tests/A7Smoke.java
+          java -cp /tmp/a7 tw.local.ailinksync.A7Smoke
