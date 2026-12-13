@@ -43,6 +43,18 @@ final class MeasurementJournal {
             return id;
         }finally{Files.deleteIfExists(pending);}
     }
+    /** Latest committed records only, without modifying original or legacy logs. */
+    static synchronized List<String> recent(File root,int limit)throws IOException{
+        if(limit<1||limit>200)throw new IllegalArgumentException("limit");
+        File[] list=records(root);
+        List<String> result=new ArrayList<>();
+        for(int i=list.length-1;i>=Math.max(0,list.length-limit);i--){
+            if(list[i].length()>16384)throw new IOException("unexpected record size");
+            String line=new String(Files.readAllBytes(list[i].toPath()),StandardCharsets.UTF_8).trim();
+            result.add(line);
+        }
+        return result;
+    }
     /** Keep historical exports readable; do not rewrite or delete the original log. */
     static synchronized void export(File root,OutputStream out)throws IOException{
         File legacy=new File(root,"ble-measurements.txt");

@@ -21,6 +21,7 @@
   <service android:name=".BackgroundBleService" android:exported="false" android:foregroundServiceType="connectedDevice"/>
   <activity android:name=".BackgroundBleActivity" android:exported="false"/>
   <activity android:name=".OfflineDecodeActivity" android:exported="false"/>
+  <activity android:name=".ResearchCaptureActivity" android:exported="false"/>
   <activity android:name=".BleDiagnosticActivity" android:exported="false"/>
   <activity android:name=".RecentWeightActivity" android:exported="false"/>
   <activity android:name=".HealthImportActivity" android:exported="false"/>
