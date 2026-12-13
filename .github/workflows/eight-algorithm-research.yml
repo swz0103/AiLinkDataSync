@@ -4,6 +4,8 @@ on:
   push:
     paths:
       - '.github/workflows/eight-algorithm-research.yml'
+      - 'app/src/main/java/tw/local/ailinksync/Holtek*.java'
+      - 'tests/Holtek*.java'
 permissions:
   contents: read
 jobs:
@@ -96,7 +98,7 @@ jobs:
           assert m
           base = int(m.group(1),16)
           data = open('holtek-rodata.bin','rb').read()
-          for address in [0xa2f0,0xa3e0,0xa400,*range(0xa470,0xa4d8,8),0xa600,0xa608]:
+          for address in [0xa290,0xa298,0xa2a0,0xa2f0,0xa3e0,0xa400,*range(0xa470,0xa4d8,8),0xa600,0xa608]:
               offset = address-base
               assert 0 <= offset <= len(data)-8
               print(hex(address), struct.unpack_from('<d',data,offset)[0])
