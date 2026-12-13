@@ -18,7 +18,7 @@ final class ImportPlan {
    add(result,"bone",d,values.get("骨重"),0,weight);
    add(result,"water",d,values.get("水分重量"),0,weight);
    add(result,"bmr",d,values.get("基礎代謝率"),0,10000);
-   if(fat<100) add(result,"lean",d,Double.toString(weight*(1-fat/100)),0,weight);
+   if(values.containsKey("去脂體重"))add(result,"lean",d,values.get("去脂體重"),0,weight);
   } return result;
  }
  private static void add(List<Entry> out,String kind,LocalDateTime d,String s,double min,double max){if(s==null||s.isBlank())return;double v=Double.parseDouble(s);if(!Double.isFinite(v)||v<=min||v>max)throw new IllegalArgumentException("數值超出範圍: "+kind);out.add(new Entry(kind,d,v));}
