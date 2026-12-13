@@ -10,6 +10,7 @@ on:
       - 'tests/holtek_native_reference.py'
       - 'tests/holtek_native_impedance.py'
       - 'tests/holtek_native_inputs.py'
+      - 'tests/holtek_native_segments.py'
       - 'tests/research/**'
 permissions:
   contents: read
@@ -88,6 +89,10 @@ jobs:
           /tmp/holtek-emu/bin/python tests/holtek_native_inputs.py holtek.so native-inputs.csv
           javac -d /tmp/holtek-compare app/src/main/java/tw/local/ailinksync/{HoltekCandidate,HoltekBodyFatCandidate,HoltekMeasurementCandidate}.java tests/research/HoltekNativeInputComparison.java
           java -cp /tmp/holtek-compare tw.local.ailinksync.HoltekNativeInputComparison native-inputs.csv
+      - name: Generate native segment reference outputs
+        run: |
+          set -eu
+          /tmp/holtek-emu/bin/python tests/holtek_native_segments.py holtek.so native-segments.csv
       - name: Trace native impedance validation
         run: |
           set -eu
@@ -163,3 +168,4 @@ jobs:
             native-regression.csv
             native-impedance.csv
             native-inputs.csv
+            native-segments.csv
