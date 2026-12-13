@@ -17,7 +17,7 @@ jobs:
           java-version: '17'
       - uses: gradle/actions/setup-gradle@v4
         with:
-          gradle-version: '8.9'
+          gradle-version: '8.10.2'
       - name: Use runner Android SDK
         shell: bash
         run: |
@@ -33,17 +33,7 @@ jobs:
           test -x "$SDK/build-tools/35.0.0/aapt2"
           printf 'sdk.dir=%s\n' "$SDK" > local.properties
       - name: Test pure Java parsing
-        run: |
-          mkdir -p test-classes
-          javac -d test-classes app/src/main/java/tw/local/ailinksync/{Parser,CalendarPlan,ImportPlan,SummaryParser,DetailScan,ImportReview}.java tests/*.java
-          java -cp test-classes tw.local.ailinksync.ParserTest
-          java -cp test-classes tw.local.ailinksync.CalendarPlanTest
-          java -cp test-classes tw.local.ailinksync.SafetyTest
-          java -cp test-classes tw.local.ailinksync.ImportPlanTest
-          java -cp test-classes tw.local.ailinksync.SummaryParserTest
-          java -cp test-classes tw.local.ailinksync.DetailScanTest
-          java -cp test-classes tw.local.ailinksync.ImportReviewTest
-          java -cp test-classes tw.local.ailinksync.ExpandedImportTest
+        run: bash tests/run-smoke.sh
       - name: Build debug APK
         run: gradle --no-daemon :app:assembleDebug
       - uses: actions/upload-artifact@v4

@@ -1,0 +1,9 @@
+#!/usr/bin/env bash
+set -euo pipefail
+out=$(mktemp -d)
+trap 'rm -rf "$out"' EXIT
+src=app/src/main/java/tw/local/ailinksync
+javac -encoding UTF-8 -d "$out" "$src"/{Parser,CalendarPlan,ImportPlan,SummaryParser,DetailScan,ImportReview,A7Codec,EightPacket,EightSession,HoltekCandidate,A6Frame,HandshakeSession,HandshakeTea}.java tests/*.java
+for test in tests/*.java; do
+  java -cp "$out" "tw.local.ailinksync.$(basename "$test" .java)"
+done

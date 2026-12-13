@@ -84,6 +84,23 @@ jobs:
           aarch64-linux-gnu-objdump -s --start-address=0xa2f0 --stop-address=0xa610 holtek.so
           aarch64-linux-gnu-objdump -t holtek.so > holtek-globals.txt
           grep -iE 'weight|height|age|sex|impedance|bodyfat' holtek-globals.txt || true
+      - name: Extract typed regression constants
+        run: |
+          set -eu
+          aarch64-linux-gnu-objcopy --dump-section .rodata=holtek-rodata.bin holtek.so
+          readelf -SW holtek.so | grep -F .rodata
+          python3 - <<'PY'
+          import re, struct, subprocess
+          sections = subprocess.check_output(['readelf','-SW','holtek.so'], text=True)
+          m = re.search(r'\.rodata\s+PROGBITS\s+([0-9a-fA-F]+)', sections)
+          assert m
+          base = int(m.group(1),16)
+          data = open('holtek-rodata.bin','rb').read()
+          for address in [0xa2f0,0xa3e0,0xa400,*range(0xa470,0xa4d8,8),0xa600,0xa608]:
+              offset = address-base
+              assert 0 <= offset <= len(data)-8
+              print(hex(address), struct.unpack_from('<d',data,offset)[0])
+          PY
       - uses: actions/upload-artifact@v4
         with:
           name: eight-algorithm-inspection
