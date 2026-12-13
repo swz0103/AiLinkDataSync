@@ -32,23 +32,14 @@ jobs:
         run: |
           set -eu
           for jar in HTBodyfat_SDK.jar AlgorithmUtil.jar getmorefatdata.jar; do
-            jar tf "$jar" | grep -E '[.]class
-        with:
-          name: eight-algorithm-inspection
-          path: |
-            eight-bytecode.txt
-            *-api.txt
- | grep -v '\
-        with:
-          name: eight-algorithm-inspection
-          path: eight-bytecode.txt
- | while read -r cls; do
-              cls=${cls%.class}
-              javap -p -classpath "$jar" "${cls//\//.}" || true
+            jar tf "$jar" | awk '/[.]class$/ && !index($0,"$") {sub(/[.]class$/,""); gsub("/","."); print}' | while read -r cls; do
+              javap -p -classpath "$jar" "$cls" || true
             done > "$jar-api.txt"
             cat "$jar-api.txt"
           done
       - uses: actions/upload-artifact@v4
         with:
           name: eight-algorithm-inspection
-          path: eight-bytecode.txt
+          path: |
+            eight-bytecode.txt
+            *-api.txt
