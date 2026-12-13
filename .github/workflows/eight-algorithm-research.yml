@@ -101,6 +101,11 @@ jobs:
               assert 0 <= offset <= len(data)-8
               print(hex(address), struct.unpack_from('<d',data,offset)[0])
           PY
+      - name: Map regression inputs to native symbols
+        run: |
+          set -eu
+          readelf -rW holtek.so | grep -Ei '000000000001b(d|e|f)[0-9a-f]{2}' || true
+          readelf -Ws holtek.so | grep -Ei 'height|weight|age|sex|gender|bmi' || true
       - uses: actions/upload-artifact@v4
         with:
           name: eight-algorithm-inspection
