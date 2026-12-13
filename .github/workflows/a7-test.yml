@@ -10,5 +10,5 @@ jobs:
           distribution: temurin
           java-version: '17'
       - run: |
-          javac -d /tmp/a7 app/src/main/java/tw/local/ailinksync/A7Codec.java app/src/main/java/tw/local/ailinksync/EightPacket.java tests/A7Smoke.java
+          javac -d /tmp/a7 app/src/main/java/tw/local/ailinksync/A7Codec.java app/src/main/java/tw/local/ailinksync/EightPacket.java app/src/main/java/tw/local/ailinksync/EightSession.java tests/A7Smoke.java
           java -cp /tmp/a7 tw.local.ailinksync.A7Smoke
