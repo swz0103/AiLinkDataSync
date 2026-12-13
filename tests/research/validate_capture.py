@@ -2,7 +2,7 @@
 import json, re, sys, zipfile, uuid, math
 from datetime import datetime
 
-def validate(path):
+def validate(path, *, include_measurement=False):
     with zipfile.ZipFile(path) as z:
         names=z.namelist()
         if len(names)!=len(set(names)) or set(names)-{"measurement.json","raw-session.txt","report.pdf","report.image"}:
@@ -48,7 +48,8 @@ def validate(path):
         if attachments!=({report} if report else set()) or (relation=="SAME_SESSION_USER_CONFIRMED" and not report):
             raise ValueError("reference attachment mismatch")
         if report and not z.getinfo(report).file_size: raise ValueError("empty report")
-        return {"structure":"PASS","relation":relation,"physicalCalibration":"UNVERIFIED","vendorEquivalence":"UNVERIFIED"}
+        result = {"structure":"PASS","relation":relation,"physicalCalibration":"UNVERIFIED","vendorEquivalence":"UNVERIFIED"}
+        return (result, m) if include_measurement else result
 
 if __name__=="__main__":
     try:
