@@ -13,6 +13,7 @@ on:
       - 'tests/holtek_native_segments.py'
       - 'tests/holtek_native_composition.py'
       - 'tests/research/**'
+      - 'tests/compare-ailink-report.sh'
 permissions:
   contents: read
 jobs:
@@ -28,6 +29,11 @@ jobs:
         run: |
           javac -d /tmp/holtek-test app/src/main/java/tw/local/ailinksync/HoltekCandidate.java tests/HoltekDecodeSmoke.java
           java -cp /tmp/holtek-test tw.local.ailinksync.HoltekDecodeSmoke
+      - name: Test local report comparison with nonpersonal fixtures
+        run: |
+          set -eu
+          javac -d /tmp/report-comparator app/src/main/java/tw/local/ailinksync/{HoltekCandidate,HoltekBodyFatCandidate,HoltekMeasurementCandidate,HoltekCompositionCandidate}.java tests/research/{AiLinkReportComparison,AiLinkReportComparisonSmoke}.java
+          java -cp /tmp/report-comparator tw.local.ailinksync.AiLinkReportComparisonSmoke
       - name: Inspect published SDK without executing it
         run: |
           set -eu
