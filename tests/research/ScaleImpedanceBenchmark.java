@@ -60,7 +60,10 @@ public final class ScaleImpedanceBenchmark {
         out.println("Research only: no fitted coefficients; 2 ohm is a diagnostic band, not a validated tolerance.");
         out.println("No proof of physical calibration or composition accuracy; reference metadata is user asserted.");
         out.flush();
-        return accepted>=20&&subjects.size()>=5&&rejected==0?0:1;
+        boolean coverage=accepted>=20&&subjects.size()>=5&&rejected==0;
+        boolean withinBand=coverage&&Arrays.stream(stats).allMatch(x->x.within==x.n);
+        out.println("Coverage="+(coverage?"PASS":"FAIL")+" diagnosticBand="+(withinBand?"PASS":"FAIL"));
+        return withinBand?0:1;
     }
     public static void main(String[] args)throws IOException{
         if(args.length!=0)throw new IllegalArgumentException("supply local CSV on stdin");

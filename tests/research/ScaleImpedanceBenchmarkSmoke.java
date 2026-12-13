@@ -17,6 +17,10 @@ public final class ScaleImpedanceBenchmarkSmoke {
         StringBuilder rows=new StringBuilder();
         for(int i=0;i<20;i++)rows.append(row("m"+i,"s"+(i%5),"true","50000"));
         if(run(rows.toString(),new StringWriter())!=0)throw new AssertionError("research coverage");
+        b=new StringWriter();
+        if(run(rows.toString().replace(",512,384,256,384,256\n",",612,384,256,384,256\n"),b)!=1||
+            !b.toString().contains("Coverage=PASS diagnosticBand=FAIL"))
+            throw new AssertionError("large error must not pass coverage gate");
         try{run(row("a","s","true","50000")+row("a","s","true","50000"),new StringWriter());throw new AssertionError("duplicate");}
         catch(IllegalArgumentException expected){}
         System.out.println("Scale impedance benchmark policy and arithmetic passed; synthetic fixtures only");
