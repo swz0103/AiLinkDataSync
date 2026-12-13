@@ -46,7 +46,13 @@ def main():
     for name in FILES: loaded[name],hashes[name]=load(name,cache)
     dxa=loaded["DXX_C"]
     # One row, only fully measured scans. No averaging or use of imputed outcomes.
+    for name,table in loaded.items():
+        print("Loaded",name,"rows",len(table),flush=True)
+    for name,table,fields in [("DXA",dxa,["_MULT_","DXAEXSTS","DXITOT"]),("BIA",loaded["BIX_C"],["BIAEXSTS","BIDFIT"])]:
+        for field in fields:
+            print(name,field,table[field].value_counts(dropna=False).to_dict(),flush=True)
     dxa=dxa[(dxa["_MULT_"]==1)&(dxa.DXAEXSTS==1)&(dxa.DXITOT==0)]
+    print("Fully measured DXA rows",len(dxa),flush=True)
     joined=loaded["DEMO_C"].merge(loaded["BMX_C"],on="SEQN",validate="one_to_one").merge(loaded["BIX_C"],on="SEQN",validate="one_to_one")
     flow={"joined_bia":len(joined)}
     joined=joined[joined.RIDAGEYR.between(18,49)&joined.RIAGENDR.isin([1,2])]
@@ -57,7 +63,13 @@ def main():
     flow["measured_dxa"]=len(joined)
     columns=["BMXHT","BMXWT","BIXS050K","DXDTOLI","DXDTOFAT","DXDTOTOT","DXDTOPF"]
     valid=np.isfinite(joined[columns]).all(axis=1)&(joined[columns]>0).all(axis=1)
+    print("Cohort before finite/positive filtering",flow,flush=True)
+    for col in columns:
+        print(col,"finite",int(np.isfinite(joined[col]).sum()),"positive",int((joined[col]>0).sum()),flush=True)
     joined=joined[valid].copy()
+    print("After finite/positive filters",len(joined),flush=True)
+    for field in ["DXDTOPF","DXDTOLI","DXDTOFAT","DXDTOTOT"]:
+        print(field,"min/max",joined[field].min(),joined[field].max(),flush=True)
     joined=joined[(joined.DXDTOPF<100)&(joined.DXDTOLI<joined.DXDTOTOT)&(joined.DXDTOFAT<joined.DXDTOTOT)]
     if len(joined)<100: raise ValueError("unexpectedly small real-data cohort")
     flow["eligible_measured_reference"]=len(joined)
