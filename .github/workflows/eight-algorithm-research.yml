@@ -45,6 +45,15 @@ jobs:
           done > holtek-bytecode.txt
           grep -n -B 35 -A 15 'Method native_getbodyfat:' holtek-bytecode.txt || true
           grep -n -B 10 -A 10 'loadLibrary' holtek-bytecode.txt || true
+      - name: Inspect native calculation dependencies and symbols
+        run: |
+          set -eu
+          base=https://raw.githubusercontent.com/elinkthings/AILinkSDKParsingLibraryAndroid/4b0e1825576b5e51328a7a8e34460310d500d595/modulelibrary/libs
+          curl -fsSL "$base/arm64-v8a/libBodyfat_SDK.so" -o holtek.so
+          sha256sum holtek.so
+          readelf -h -d -Ws holtek.so > holtek-symbols.txt
+          grep -iE 'NEEDED|decode|impedance|getbodyfat|checkbody|adc|calcu' holtek-symbols.txt || true
+          javap -p -c -classpath HTBodyfat_SDK.jar com.holtek.libHTBodyfat.HTBodyBasicInfo
       - uses: actions/upload-artifact@v4
         with:
           name: eight-algorithm-inspection
@@ -52,3 +61,4 @@ jobs:
             eight-bytecode.txt
             *-api.txt
             holtek-bytecode.txt
+            holtek-symbols.txt
