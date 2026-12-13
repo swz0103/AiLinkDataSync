@@ -1,5 +1,6 @@
 <manifest xmlns:android="http://schemas.android.com/apk/res/android">
  <uses-permission android:name="android.permission.health.WRITE_WEIGHT"/>
+ <uses-permission android:name="android.permission.health.READ_WEIGHT"/>
  <uses-permission android:name="android.permission.health.WRITE_BODY_FAT"/>
  <uses-permission android:name="android.permission.health.WRITE_BONE_MASS"/>
  <uses-permission android:name="android.permission.health.WRITE_BODY_WATER_MASS"/>
@@ -15,6 +16,7 @@
  <application android:label="AiLink Data Sync" android:allowBackup="false" android:theme="@android:style/Theme.Material.Light.NoActionBar">
   <activity android:name=".MainActivity" android:exported="true"><intent-filter><action android:name="android.intent.action.MAIN"/><category android:name="android.intent.category.LAUNCHER"/></intent-filter></activity>
   <activity android:name=".BleDiagnosticActivity" android:exported="false"/>
+  <activity android:name=".RecentWeightActivity" android:exported="false"/>
   <activity android:name=".HealthImportActivity" android:exported="false"/>
   <activity android:name=".PrivacyActivity" android:exported="true" android:permission="android.permission.START_VIEW_PERMISSION_USAGE"><intent-filter><action android:name="android.intent.action.VIEW_PERMISSION_USAGE"/><category android:name="android.intent.category.HEALTH_PERMISSIONS"/></intent-filter></activity>
   <service android:name=".CaptureService" android:label="AiLink 歷史紀錄擷取" android:permission="android.permission.BIND_ACCESSIBILITY_SERVICE" android:exported="true"><intent-filter><action android:name="android.accessibilityservice.AccessibilityService"/></intent-filter><meta-data android:name="android.accessibilityservice" android:resource="@xml/capture"/></service>
