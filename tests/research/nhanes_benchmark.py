@@ -31,7 +31,22 @@ def load(name,cache):
     table=pd.read_sas(io.BytesIO(data),format="xport")
     missing=set(FILES[name])-set(table.columns)
     if missing: raise ValueError(f"{name} missing {missing}")
-    return table[FILES[name]].copy(),hashlib.sha256(data).hexdigest()
+    table=table[FILES[name]].copy()
+    # Pandas IBM-format XPORT decoder represents SAS numeric zero as this exact
+    # positive underflow value in these two documented categorical columns.
+    # Never normalize missing values, arbitrary near-zero measurements or code 1/2.
+    for field in {"BIX_C":["BIDFIT"],"DXX_C":["DXITOT"]}.get(name,[]):
+        encoded_zero=5.397605346934028e-79
+        mask=table[field].eq(encoded_zero)
+        print("Normalize XPT zero",field,int(mask.sum()),flush=True)
+        table.loc[mask,field]=0.0
+        allowed={"BIDFIT":[0,1,2,3,4,5,7],"DXITOT":[0,1,2]}[field]
+        if not table[field].dropna().isin(allowed).all():
+            raise ValueError("unexpected category "+field)
+        expected_zero={"BIDFIT":3988,"DXITOT":29385}[field]
+        if int(table[field].eq(0).sum())!=expected_zero:
+            raise ValueError("zero category count disagrees with official codebook "+field)
+    return table,hashlib.sha256(data).hexdigest()
 
 def stats(pred,ref):
     err=np.asarray(pred)-np.asarray(ref)

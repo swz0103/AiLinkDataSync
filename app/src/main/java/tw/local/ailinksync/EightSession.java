@@ -18,5 +18,5 @@ final class EightSession {
  private boolean measured(int part){Integer v=adc.get(part);return v!=null&&v!=-1;}
  boolean readyForSingleFrequency(){return kg!=null&&finished&&!invalid&&Integer.valueOf(1).equals(algorithm)&&measured(2)&&measured(3)&&measured(4)&&measured(5)&&(measured(6)||measured(7));}
  long[] singleFrequencyAdc(){if(!readyForSingleFrequency())throw new IllegalStateException("incomplete measurement");return new long[]{measured(6)?adc.get(6):adc.get(7),adc.get(2),adc.get(4),adc.get(3),adc.get(5)};}
- String summary(){return "SESSION kg="+kg+" algorithm="+algorithm+" adc="+adc+" impedanceFinished="+finished+" conflict="+invalid+" all11="+(adc.size()==11)+" singleFrequencyReady="+readyForSingleFrequency()+(readyForSingleFrequency()?" algorithmInput="+Arrays.toString(singleFrequencyAdc())+HoltekCandidate.diagnostic(singleFrequencyAdc()):"");}
+ String summary(){return "SESSION kg="+kg+" algorithm="+algorithm+" adc="+adc+" impedanceFinished="+finished+" conflict="+invalid+" all11="+(adc.size()==11)+" singleFrequencyReady="+readyForSingleFrequency()+(readyForSingleFrequency()?" algorithmInput="+Arrays.toString(singleFrequencyAdc())+HoltekCandidate.diagnostic(singleFrequencyAdc())+" "+BiaApplicability.currentScaleAnnotation():"");}
 }
