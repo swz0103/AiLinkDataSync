@@ -60,6 +60,7 @@ public final class AiLinkReportComparison {
         if(compared==0)throw new IllegalArgumentException("at least one report metric required");
         out.println("Composition compared="+compared+" different="+different);
         int adcDifferent=0;
+        boolean unconfirmedAdc=false;
         if(p.containsKey("adc")){
             String[] parts=p.getProperty("adc").split(",",-1);
             if(parts.length!=5)throw new IllegalArgumentException("five ADC inputs required");
@@ -71,6 +72,7 @@ public final class AiLinkReportComparison {
             String paired=p.getProperty("sameSessionConfirmed","false");
             if(!paired.equals("true")&&!paired.equals("false"))
                 throw new IllegalArgumentException("sameSessionConfirmed must be true or false");
+            unconfirmedAdc=!paired.equals("true");
             out.println("ADC comparison: same session "+(paired.equals("true")?"user-confirmed":"UNCONFIRMED; exploratory only"));
             out.println("metric,report,candidate,delta,status");
             for(int i=0;i<5;i++)adcDifferent+=compare(out,"Z."+PATHS[i],z[i],reportZ[i],1);
@@ -78,7 +80,7 @@ public final class AiLinkReportComparison {
         }
         out.println("Research only: even matching displayed values do not establish AiLink server equivalence.");
         out.flush();
-        return different+adcDifferent==0?0:1;
+        return different+adcDifferent==0&&!unconfirmedAdc?0:1;
     }
     public static void main(String[] args) throws IOException {
         if(args.length!=0)throw new IllegalArgumentException("supply properties through stdin");
