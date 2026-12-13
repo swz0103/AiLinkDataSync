@@ -20,6 +20,7 @@
   <activity android:name=".MainActivity" android:exported="true"><intent-filter><action android:name="android.intent.action.MAIN"/><category android:name="android.intent.category.LAUNCHER"/></intent-filter></activity>
   <service android:name=".BackgroundBleService" android:exported="false" android:foregroundServiceType="connectedDevice"/>
   <activity android:name=".BackgroundBleActivity" android:exported="false"/>
+  <activity android:name=".OfflineDecodeActivity" android:exported="false"/>
   <activity android:name=".BleDiagnosticActivity" android:exported="false"/>
   <activity android:name=".RecentWeightActivity" android:exported="false"/>
   <activity android:name=".HealthImportActivity" android:exported="false"/>
