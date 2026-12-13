@@ -8,6 +8,7 @@ on:
       - 'tests/Holtek*.java'
       - 'tests/verify_holtek_elf.py'
       - 'tests/holtek_native_reference.py'
+      - 'tests/holtek_native_impedance.py'
       - 'tests/research/**'
 permissions:
   contents: read
@@ -74,6 +75,12 @@ jobs:
           /tmp/holtek-emu/bin/python tests/holtek_native_reference.py holtek.so native-regression.csv
           javac -d /tmp/holtek-compare app/src/main/java/tw/local/ailinksync/HoltekBodyFatCandidate.java tests/research/HoltekNativeComparison.java
           java -cp /tmp/holtek-compare tw.local.ailinksync.HoltekNativeComparison native-regression.csv
+      - name: Execute native impedance decoder and compare Java
+        run: |
+          set -eu
+          /tmp/holtek-emu/bin/python tests/holtek_native_impedance.py holtek.so native-impedance.csv
+          javac -d /tmp/holtek-compare app/src/main/java/tw/local/ailinksync/HoltekCandidate.java tests/research/HoltekNativeImpedanceComparison.java
+          java -cp /tmp/holtek-compare tw.local.ailinksync.HoltekNativeImpedanceComparison native-impedance.csv
       - name: Trace native impedance validation
         run: |
           set -eu
@@ -147,3 +154,4 @@ jobs:
             holtek-relocations.txt
             holtek-globals.txt
             native-regression.csv
+            native-impedance.csv
