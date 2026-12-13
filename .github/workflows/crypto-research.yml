@@ -31,6 +31,9 @@ jobs:
           sudo apt-get install -y -qq binutils-aarch64-linux-gnu
           aarch64-linux-gnu-objdump -d native.so > native-disassembly.txt
           sed -n '/<Java_com_pinwang_ailinkble_AiLinkPwdUtil_mcuEncrypt>:/,/^$/p' native-disassembly.txt
+          sed -n '/<Java_com_pinwang_ailinkble_AiLinkPwdUtil_encrypt>:/,/^$/p' native-disassembly.txt
+          grep -A100 'sendHandshakeFormat(' bytecode.txt
+          grep -A80 'returnHandshakeDataFormat(' bytecode.txt
           cat commands.txt
           grep -A100 'mcuEncrypt(' bytecode.txt || true
       - uses: actions/upload-artifact@v4
