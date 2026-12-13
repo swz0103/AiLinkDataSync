@@ -26,6 +26,17 @@ class BridgeTest(unittest.TestCase):
         with self.assertRaises(ValueError): properties(self.c,self.r)
 
 class EndToEndTest(unittest.TestCase):
+    def test_direct_comparator_unconfirmed_adc_cannot_pass(self):
+        script=pathlib.Path(__file__).resolve().parents[1]/"compare-ailink-report.sh"
+        data="heightCm=180\nweightKg=70\nage=40\nnativeSex=0\nreport.bmi=21.6\nadc=1024,1280,1536,1792,2048\n"
+        data+="".join(f"reportZ.{p}={z}\n" for p,z in zip(PATHS,[512,640,768,896,1024]))
+        for flag,expected in [("",1),("sameSessionConfirmed=false\n",1),("sameSessionConfirmed=true\n",0)]:
+            with self.subTest(flag=flag):
+                result=subprocess.run(["bash",str(script)],input=data+flag,capture_output=True,text=True,timeout=60)
+                self.assertEqual(result.returncode,expected,result.stderr+result.stdout)
+                self.assertIn("Impedance compared=5 different=0",result.stdout)
+                self.assertIn("Composition compared=1 different=0",result.stdout)
+
     def test_real_java_bridge(self):
         uid="12345678-1234-1234-1234-123456789abc"
         time="2025-01-01T00:00:00Z"
