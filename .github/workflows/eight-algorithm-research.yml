@@ -10,10 +10,15 @@ jobs:
   inspect:
     runs-on: ubuntu-latest
     steps:
+      - uses: actions/checkout@v4
       - uses: actions/setup-java@v4
         with:
           distribution: temurin
           java-version: '17'
+      - name: Test candidate impedance decoder with synthetic inputs
+        run: |
+          javac -d /tmp/holtek-test tests/HoltekDecodeSmoke.java
+          java -cp /tmp/holtek-test HoltekDecodeSmoke
       - name: Inspect published SDK without executing it
         run: |
           set -eu
