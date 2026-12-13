@@ -34,6 +34,11 @@ jobs:
           set -eu
           javac -d /tmp/report-comparator app/src/main/java/tw/local/ailinksync/{HoltekCandidate,HoltekBodyFatCandidate,HoltekMeasurementCandidate,HoltekCompositionCandidate}.java tests/research/{AiLinkReportComparison,AiLinkReportComparisonSmoke}.java
           java -cp /tmp/report-comparator tw.local.ailinksync.AiLinkReportComparisonSmoke
+      - name: Test device-specific paired impedance benchmark
+        run: |
+          set -eu
+          javac -d /tmp/scale-benchmark app/src/main/java/tw/local/ailinksync/{HoltekCandidate,HoltekBodyFatCandidate,HoltekMeasurementCandidate}.java tests/research/{ScaleImpedanceBenchmark,ScaleImpedanceBenchmarkSmoke}.java
+          java -cp /tmp/scale-benchmark tw.local.ailinksync.ScaleImpedanceBenchmarkSmoke
       - name: Inspect published SDK without executing it
         run: |
           set -eu
