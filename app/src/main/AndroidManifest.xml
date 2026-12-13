@@ -11,10 +11,15 @@
  <uses-permission android:name="android.permission.ACCESS_FINE_LOCATION" android:maxSdkVersion="30"/>
  <uses-permission android:name="android.permission.BLUETOOTH_SCAN" android:usesPermissionFlags="neverForLocation"/>
  <uses-permission android:name="android.permission.BLUETOOTH_CONNECT"/>
+ <uses-permission android:name="android.permission.FOREGROUND_SERVICE"/>
+ <uses-permission android:name="android.permission.FOREGROUND_SERVICE_CONNECTED_DEVICE"/>
+ <uses-permission android:name="android.permission.POST_NOTIFICATIONS"/>
  <uses-feature android:name="android.hardware.bluetooth_le" android:required="false"/>
  <queries><package android:name="com.pingwang.elink"/></queries>
  <application android:label="AiLink Data Sync" android:allowBackup="false" android:theme="@android:style/Theme.Material.Light.NoActionBar">
   <activity android:name=".MainActivity" android:exported="true"><intent-filter><action android:name="android.intent.action.MAIN"/><category android:name="android.intent.category.LAUNCHER"/></intent-filter></activity>
+  <service android:name=".BackgroundBleService" android:exported="false" android:foregroundServiceType="connectedDevice"/>
+  <activity android:name=".BackgroundBleActivity" android:exported="false"/>
   <activity android:name=".BleDiagnosticActivity" android:exported="false"/>
   <activity android:name=".RecentWeightActivity" android:exported="false"/>
   <activity android:name=".HealthImportActivity" android:exported="false"/>
