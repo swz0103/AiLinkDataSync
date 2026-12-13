@@ -16,5 +16,5 @@ final class EightSession {
  }
  boolean readyForSingleFrequency(){return kg!=null&&finished&&!invalid&&Integer.valueOf(1).equals(algorithm)&&adc.containsKey(2)&&adc.containsKey(3)&&adc.containsKey(4)&&adc.containsKey(5)&&(adc.containsKey(6)||adc.containsKey(7));}
  long[] singleFrequencyAdc(){if(!readyForSingleFrequency())throw new IllegalStateException("incomplete measurement");return new long[]{adc.containsKey(6)?adc.get(6):adc.get(7),adc.get(2),adc.get(4),adc.get(3),adc.get(5)};}
- String summary(){return "SESSION kg="+kg+" algorithm="+algorithm+" adc="+adc+" impedanceFinished="+finished+" conflict="+invalid+" all11="+(adc.size()==11)+" singleFrequencyReady="+readyForSingleFrequency()+(readyForSingleFrequency()?" algorithmInput="+Arrays.toString(singleFrequencyAdc()):"");}
+ String summary(){return "SESSION kg="+kg+" algorithm="+algorithm+" adc="+adc+" impedanceFinished="+finished+" conflict="+invalid+" all11="+(adc.size()==11)+" singleFrequencyReady="+readyForSingleFrequency()+(readyForSingleFrequency()?" algorithmInput="+Arrays.toString(singleFrequencyAdc())+HoltekCandidate.diagnostic(singleFrequencyAdc()):"");}
 }

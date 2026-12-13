@@ -17,8 +17,8 @@ jobs:
           java-version: '17'
       - name: Test candidate impedance decoder with synthetic inputs
         run: |
-          javac -d /tmp/holtek-test tests/HoltekDecodeSmoke.java
-          java -cp /tmp/holtek-test HoltekDecodeSmoke
+          javac -d /tmp/holtek-test app/src/main/java/tw/local/ailinksync/HoltekCandidate.java tests/HoltekDecodeSmoke.java
+          java -cp /tmp/holtek-test tw.local.ailinksync.HoltekDecodeSmoke
       - name: Inspect published SDK without executing it
         run: |
           set -eu
