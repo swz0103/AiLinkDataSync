@@ -20,6 +20,13 @@ jobs:
           sha256sum sdk.jar
           javap -classpath sdk.jar -c -p com.elinkthings.ailinksecretlib.AiLinkBleCheckUtil > bytecode.txt
           javap -classpath sdk.jar -constants com.elinkthings.ailinksecretlib.CmdConfig > commands.txt
+          curl --fail --retry 3 -L https://raw.githubusercontent.com/anxkhn/localscale/92dce051d392cc8136efab5c238a861d8e64e4fd/app/libs/AILinkUtils.jar -o utils.jar
+          curl --fail --retry 3 -L https://raw.githubusercontent.com/anxkhn/localscale/92dce051d392cc8136efab5c238a861d8e64e4fd/app/src/main/jniLibs/arm64-v8a/libAILinkBle-lib.so -o native.so
+          sha256sum utils.jar native.so
+          javap -classpath utils.jar -c -p com.pinwang.ailinkble.AiLinkPwdUtil > utils.txt
+          cat utils.txt
+          readelf -h -d -Ws native.so > native-symbols.txt
+          grep -E 'NEEDED|mcuEncrypt|JNI_OnLoad' native-symbols.txt || true
           cat commands.txt
           grep -A100 'mcuEncrypt(' bytecode.txt || true
       - uses: actions/upload-artifact@v4
@@ -28,3 +35,5 @@ jobs:
           path: |
             bytecode.txt
             commands.txt
+            utils.txt
+            native-symbols.txt
