@@ -76,6 +76,14 @@ jobs:
           done > holtek-calculation.txt
           cat holtek-calculation.txt
           aarch64-linux-gnu-objdump -s -j .rodata holtek.so > holtek-constants.txt
+      - name: Resolve body fat coefficient and global variable addresses
+        run: |
+          set -eu
+          readelf -rW holtek.so > holtek-relocations.txt
+          cat holtek-relocations.txt
+          aarch64-linux-gnu-objdump -s --start-address=0xa2f0 --stop-address=0xa610 holtek.so
+          aarch64-linux-gnu-objdump -t holtek.so > holtek-globals.txt
+          grep -iE 'weight|height|age|sex|impedance|bodyfat' holtek-globals.txt || true
       - uses: actions/upload-artifact@v4
         with:
           name: eight-algorithm-inspection
@@ -87,3 +95,5 @@ jobs:
             holtek-disassembly.txt
             holtek-calculation.txt
             holtek-constants.txt
+            holtek-relocations.txt
+            holtek-globals.txt
