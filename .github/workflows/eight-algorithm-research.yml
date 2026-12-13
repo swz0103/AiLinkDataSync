@@ -11,6 +11,7 @@ on:
       - 'tests/holtek_native_impedance.py'
       - 'tests/holtek_native_inputs.py'
       - 'tests/holtek_native_segments.py'
+      - 'tests/holtek_native_composition.py'
       - 'tests/research/**'
 permissions:
   contents: read
@@ -93,6 +94,12 @@ jobs:
         run: |
           set -eu
           /tmp/holtek-emu/bin/python tests/holtek_native_segments.py holtek.so native-segments.csv
+      - name: Execute native all-body metric functions and compare Java
+        run: |
+          set -eu
+          /tmp/holtek-emu/bin/python tests/holtek_native_composition.py holtek.so native-composition.csv
+          javac -d /tmp/holtek-compare app/src/main/java/tw/local/ailinksync/{HoltekBodyFatCandidate,HoltekCompositionCandidate}.java tests/research/HoltekNativeCompositionComparison.java
+          java -cp /tmp/holtek-compare tw.local.ailinksync.HoltekNativeCompositionComparison native-composition.csv
       - name: Trace native impedance validation
         run: |
           set -eu
@@ -169,3 +176,4 @@ jobs:
             native-impedance.csv
             native-inputs.csv
             native-segments.csv
+            native-composition.csv
