@@ -1,7 +1,7 @@
 package tw.local.ailinksync;
 import java.util.*;
 final class EightSession {
- private Double kg; private boolean measuring,finished,invalid; private Integer algorithm; private final TreeMap<Integer,Integer> adc=new TreeMap<>();
+ private String completed; String takeCompleted(){String v=completed;completed=null;return v;} private Double kg; private boolean measuring,finished,invalid; private Integer algorithm; private final TreeMap<Integer,Integer> adc=new TreeMap<>();
  void reset(){kg=null;measuring=false;finished=false;invalid=false;algorithm=null;adc.clear();}
  String accept(byte[] b){
  if(b.length<1)return null;
@@ -11,7 +11,7 @@ final class EightSession {
  if(cmd==2&&(s==3||s==5)&&measuring&&b.length>=9){int part=b[2]&255,id=b[7]&255;if(part>10)return null;int value=((b[3]&255)<<24)|((b[4]&255)<<16)|((b[5]&255)<<8)|(b[6]&255);if(algorithm!=null&&algorithm!=id)invalid=true;algorithm=id;Integer old=adc.put(part,value);if(old!=null&&old!=value)invalid=true;}
  if(cmd==2&&s==2){invalid=true;measuring=false;}
  if(cmd==2&&s==4&&measuring){measuring=false;finished=true;return summary();}
- if(cmd==15){String result=summary();reset();return result;}
+ if(cmd==15){String result=summary();if(readyForSingleFrequency())completed=result;reset();return result;}
  return null;
  }
  boolean readyForSingleFrequency(){return kg!=null&&finished&&!invalid&&Integer.valueOf(1).equals(algorithm)&&adc.containsKey(2)&&adc.containsKey(3)&&adc.containsKey(4)&&adc.containsKey(5)&&(adc.containsKey(6)||adc.containsKey(7));}
