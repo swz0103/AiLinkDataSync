@@ -5,9 +5,16 @@
  <uses-permission android:name="android.permission.health.WRITE_BODY_WATER_MASS"/>
  <uses-permission android:name="android.permission.health.WRITE_BASAL_METABOLIC_RATE"/>
  <uses-permission android:name="android.permission.health.WRITE_LEAN_BODY_MASS"/>
+ <uses-permission android:name="android.permission.BLUETOOTH" android:maxSdkVersion="30"/>
+ <uses-permission android:name="android.permission.BLUETOOTH_ADMIN" android:maxSdkVersion="30"/>
+ <uses-permission android:name="android.permission.ACCESS_FINE_LOCATION" android:maxSdkVersion="30"/>
+ <uses-permission android:name="android.permission.BLUETOOTH_SCAN" android:usesPermissionFlags="neverForLocation"/>
+ <uses-permission android:name="android.permission.BLUETOOTH_CONNECT"/>
+ <uses-feature android:name="android.hardware.bluetooth_le" android:required="false"/>
  <queries><package android:name="com.pingwang.elink"/></queries>
  <application android:label="AiLink Data Sync" android:allowBackup="false" android:theme="@android:style/Theme.Material.Light.NoActionBar">
   <activity android:name=".MainActivity" android:exported="true"><intent-filter><action android:name="android.intent.action.MAIN"/><category android:name="android.intent.category.LAUNCHER"/></intent-filter></activity>
+  <activity android:name=".BleDiagnosticActivity" android:exported="false"/>
   <activity android:name=".HealthImportActivity" android:exported="false"/>
   <activity android:name=".PrivacyActivity" android:exported="true" android:permission="android.permission.START_VIEW_PERMISSION_USAGE"><intent-filter><action android:name="android.intent.action.VIEW_PERMISSION_USAGE"/><category android:name="android.intent.category.HEALTH_PERMISSIONS"/></intent-filter></activity>
   <service android:name=".CaptureService" android:label="AiLink 歷史紀錄擷取" android:permission="android.permission.BIND_ACCESSIBILITY_SERVICE" android:exported="true"><intent-filter><action android:name="android.accessibilityservice.AccessibilityService"/></intent-filter><meta-data android:name="android.accessibilityservice" android:resource="@xml/capture"/></service>
