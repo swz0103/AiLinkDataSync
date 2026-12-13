@@ -39,6 +39,7 @@ public class BackgroundBleService extends Service {
             .setContentText("保存原始量測至本機，不寫入健康資料")
             .addAction(new Notification.Action.Builder(null,"停止",stop).build()).setOngoing(true).build());
         running=true;mac=address;count=0;saved=0;
+        try{saved=MeasurementJournal.count(getFilesDir());}catch(IOException e){status("無法讀取量測記錄");}
         ui.removeCallbacksAndMessages(null);close();connect();return START_NOT_STICKY;
     }
     private void close(){
@@ -148,12 +149,13 @@ public class BackgroundBleService extends Service {
     }
     private void save(String value){
         final long token=connectionGeneration;
-        final String line=java.time.Instant.now()+" "+value+"\n";
+        final java.time.Instant capturedAt=java.time.Instant.now();
         storage.execute(()->{
-            try(FileOutputStream out=new FileOutputStream(new File(getFilesDir(),"ble-measurements.txt"),true)){
-                out.write(line.getBytes(StandardCharsets.UTF_8));out.getFD().sync();
-                ui.post(()->{if(running&&token==connectionGeneration){saved++;status("完整量測已保存至本機："+saved+" 筆");}});
-            }catch(IOException e){ui.post(()->{if(running&&token==connectionGeneration)status("量測保存失敗："+e.getClass().getSimpleName());});}
+            try{
+                MeasurementJournal.append(getFilesDir(),capturedAt,"background",value);
+                int total=MeasurementJournal.count(getFilesDir());
+                ui.post(()->{if(running){saved=total;if(token==connectionGeneration)status("完整量測已保存至本機："+saved+" 筆");}});
+            }catch(IOException|RuntimeException e){ui.post(()->{if(running&&token==connectionGeneration)status("量測保存失敗："+e.getClass().getSimpleName());});}
         });
     }
     private void retry(BluetoothGatt g){
