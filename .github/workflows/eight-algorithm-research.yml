@@ -54,6 +54,15 @@ jobs:
           readelf -h -d -Ws holtek.so > holtek-symbols.txt
           grep -iE 'NEEDED|decode|impedance|getbodyfat|checkbody|adc|calcu' holtek-symbols.txt || true
           javap -p -c -classpath HTBodyfat_SDK.jar com.holtek.libHTBodyfat.HTBodyBasicInfo
+      - name: Trace native impedance validation
+        run: |
+          set -eu
+          sudo apt-get update -qq
+          sudo apt-get install -y binutils-aarch64-linux-gnu
+          aarch64-linux-gnu-objdump -d holtek.so > holtek-disassembly.txt
+          for sym in Java_com_holtek_libHTBodyfat_HTBodyResultAllBody_native_1getbodyfat _Z21peopleImpedanceCheck1ihi; do
+            aarch64-linux-gnu-objdump -d --disassemble="$sym" holtek.so
+          done
       - uses: actions/upload-artifact@v4
         with:
           name: eight-algorithm-inspection
@@ -62,3 +71,4 @@ jobs:
             *-api.txt
             holtek-bytecode.txt
             holtek-symbols.txt
+            holtek-disassembly.txt
