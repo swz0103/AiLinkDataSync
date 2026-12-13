@@ -7,6 +7,8 @@ on:
       - 'app/src/main/java/tw/local/ailinksync/Holtek*.java'
       - 'tests/Holtek*.java'
       - 'tests/verify_holtek_elf.py'
+      - 'tests/holtek_native_reference.py'
+      - 'tests/research/**'
 permissions:
   contents: read
 jobs:
@@ -64,6 +66,14 @@ jobs:
           javap -p -c -classpath HTBodyfat_SDK.jar com.holtek.libHTBodyfat.HTBodyBasicInfo
       - name: Compare native core with AiLink 2.11.02 APK fingerprints
         run: python3 tests/verify_holtek_elf.py holtek.so
+      - name: Execute isolated native regression and compare Java
+        run: |
+          set -eu
+          python3 -m venv /tmp/holtek-emu
+          /tmp/holtek-emu/bin/pip install --disable-pip-version-check unicorn==2.1.4
+          /tmp/holtek-emu/bin/python tests/holtek_native_reference.py holtek.so native-regression.csv
+          javac -d /tmp/holtek-compare app/src/main/java/tw/local/ailinksync/HoltekBodyFatCandidate.java tests/research/HoltekNativeComparison.java
+          java -cp /tmp/holtek-compare tw.local.ailinksync.HoltekNativeComparison native-regression.csv
       - name: Trace native impedance validation
         run: |
           set -eu
@@ -136,3 +146,4 @@ jobs:
             holtek-constants.txt
             holtek-relocations.txt
             holtek-globals.txt
+            native-regression.csv
