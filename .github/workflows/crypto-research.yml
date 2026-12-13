@@ -1,0 +1,30 @@
+name: Offline crypto research
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  inspect:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+      - name: Inspect pinned public SDK without distributing binaries
+        run: |
+          set -eu
+          curl --fail --retry 3 -L https://raw.githubusercontent.com/anxkhn/localscale/92dce051d392cc8136efab5c238a861d8e64e4fd/app/libs/AILinkSecretAndroid.jar -o sdk.jar
+          sha256sum sdk.jar
+          javap -classpath sdk.jar -c -p com.elinkthings.ailinksecretlib.AiLinkBleCheckUtil > bytecode.txt
+          javap -classpath sdk.jar -constants com.elinkthings.ailinksecretlib.CmdConfig > commands.txt
+          cat commands.txt
+          grep -A100 'mcuEncrypt(' bytecode.txt || true
+      - uses: actions/upload-artifact@v4
+        with:
+          name: sdk-inspection
+          path: |
+            bytecode.txt
+            commands.txt
