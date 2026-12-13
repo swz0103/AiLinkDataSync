@@ -3,7 +3,7 @@ set -euo pipefail
 out=$(mktemp -d)
 trap 'rm -rf "$out"' EXIT
 src=app/src/main/java/tw/local/ailinksync
-javac -encoding UTF-8 -d "$out" "$src"/{Parser,CalendarPlan,ImportPlan,SummaryParser,DetailScan,ImportReview,A7Codec,EightPacket,EightSession,HoltekCandidate,HoltekBodyFatCandidate,HoltekMeasurementCandidate,A6Frame,HandshakeSession,HandshakeTea,BackgroundCapture,MeasurementJournal,AlgorithmIdentity}.java tests/*.java
+javac -encoding UTF-8 -d "$out" "$src"/{Parser,CalendarPlan,ImportPlan,SummaryParser,DetailScan,ImportReview,A7Codec,EightPacket,EightSession,HoltekCandidate,HoltekBodyFatCandidate,HoltekMeasurementCandidate,A6Frame,HandshakeSession,HandshakeTea,BackgroundCapture,MeasurementJournal,AlgorithmIdentity,PublishedBiaModels}.java tests/*.java
 failed=0
 for test in tests/*.java; do
   echo "Running $test"
