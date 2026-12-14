@@ -2,6 +2,14 @@
 import json, re, sys, zipfile, uuid, math
 from datetime import datetime
 
+def unique_object(pairs):
+    result = {}
+    for key, value in pairs:
+        if key in result:
+            raise ValueError("duplicate JSON key")
+        result[key] = value
+    return result
+
 def validate(path, *, include_measurement=False):
     with zipfile.ZipFile(path) as z:
         names=z.namelist()
@@ -10,11 +18,12 @@ def validate(path, *, include_measurement=False):
         for i in z.infolist():
             if i.file_size > (20*1024*1024 if i.filename.startswith("report.") else 32768):
                 raise ValueError("entry too large")
-        m=json.loads(z.read("measurement.json"))
+        m=json.loads(z.read("measurement.json"), object_pairs_hook=unique_object)
         raw=z.read("raw-session.txt").decode("utf-8").strip()
         def field(k):
-            match=re.search(r"(?:^| )"+re.escape(k)+r"=([^ ]+)",raw)
-            return match.group(1) if match else None
+            matches=re.findall(r"(?:^| )"+re.escape(k)+r"=([^ ]+)",raw)
+            if len(matches)>1: raise ValueError("duplicate raw field")
+            return matches[0] if matches else None
         if m["schema"]!="ailink-research-pair-v1" or "\n" in raw or "\r" in raw:
             raise ValueError("schema or raw record")
         uuid.UUID(m["recordId"])
@@ -31,6 +40,8 @@ def validate(path, *, include_measurement=False):
                 raise ValueError("identity format")
             if value!=(field("identity"+key.upper()) or "unknown"):
                 raise ValueError("identity mismatch")
+        if len(re.findall(r"(?:^| )algorithmInput=",raw))!=1:
+            raise ValueError("missing or duplicate ADC")
         match=re.search(r" algorithmInput=\[([^\]]+)\]",raw)
         if not match: raise ValueError("missing ADC")
         adc=[int(x) for x in match.group(1).split(",")]
