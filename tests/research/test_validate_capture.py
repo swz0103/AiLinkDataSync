@@ -9,14 +9,29 @@ class CaptureTest(unittest.TestCase):
         m=dict(schema="ailink-research-pair-v1",recordId=uid,capturedAt=time,source="foreground",algorithmId=1,weightKg=70,cid="unknown",vid="unknown",pid="unknown",adc=[1024,768,512,768,512],adcOrder=["body","leftArm","leftLeg","rightArm","rightLeg"],frequencyHz=None,physicalQuantity="UNVERIFIED",pathVerified=False,referenceRelation="REPEAT_MEASUREMENT",referenceFile=None)
         with tempfile.TemporaryDirectory() as d:
             p=pathlib.Path(d)/"synthetic.zip"
-            def write(meta):
+            def write(meta, raw_record=raw, json_text=None):
                 with zipfile.ZipFile(p,"w") as z:
-                    z.writestr("measurement.json",json.dumps(meta))
-                    z.writestr("raw-session.txt",raw)
+                    z.writestr("measurement.json",json.dumps(meta) if json_text is None else json_text)
+                    z.writestr("raw-session.txt",raw_record)
             write(m)
-            self.assertEqual(validate(p)["structure"],"PASS")
-            for changes in (dict(adc=[1]*5),dict(frequencyHz=50000),dict(referenceRelation="SAME_SESSION_USER_CONFIRMED"),dict(cid="0013")):
+            self.assertEqual(validate(p), dict(structure="PASS", relation="REPEAT_MEASUREMENT", physicalCalibration="UNVERIFIED", vendorEquivalence="UNVERIFIED"))
+            for changes in (dict(adc=[1]*5),dict(frequencyHz=50000),dict(referenceRelation="SAME_SESSION_USER_CONFIRMED"),dict(cid="0013"),dict(algorithmId=True),dict(algorithmId=1.0),dict(adc=[1024.0,768,512,768,512]),dict(weightKg=True)):
                 write(dict(m,**changes))
                 with self.assertRaises(ValueError): validate(p)
+
+            for suffix in (" kg=70.0", " algorithmInput=[1024,768,512,768,512]", " source=foreground"):
+                with self.subTest(suffix=suffix):
+                    write(m, raw_record=raw+suffix)
+                    with self.assertRaises(ValueError): validate(p)
+            write(m, json_text=json.dumps(m)[:-1]+', "algorithmId": 1}')
+            with self.assertRaises(ValueError): validate(p)
+            # Equal numeric values must not permit bool to masquerade as ADC.
+            one=dict(m, adc=[True,768,512,768,512])
+            write(one, raw_record=raw.replace("[1024,", "[1,"))
+            with self.assertRaises(ValueError): validate(p)
+            write(dict(m,weightKg=True), raw_record=raw.replace("kg=70.0","kg=1"))
+            with self.assertRaises(ValueError): validate(p)
+            write(m)
+            self.assertEqual(validate(p)["vendorEquivalence"],"UNVERIFIED")
 
 if __name__=="__main__": unittest.main()
