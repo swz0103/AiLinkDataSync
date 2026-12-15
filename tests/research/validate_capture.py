@@ -58,7 +58,19 @@ def validate(path, *, include_measurement=False):
         attachments=set(names)-{"measurement.json","raw-session.txt"}
         if attachments!=({report} if report else set()) or (relation=="SAME_SESSION_USER_CONFIRMED" and not report):
             raise ValueError("reference attachment mismatch")
-        if report and not z.getinfo(report).file_size: raise ValueError("empty report")
+        if report:
+            with z.open(report) as attachment:
+                header = attachment.read(16)
+            # Signature screening only; not a full parser or evidence of pairing.
+            if report == "report.pdf":
+                valid = re.match(rb"%PDF-[12]\.[0-9](?:\r|\n)", header) is not None
+            else:
+                valid = (header.startswith(b"\x89PNG\r\n\x1a\n")
+                         or header.startswith(b"\xff\xd8\xff")
+                         or (header.startswith(b"RIFF") and header[8:12] == b"WEBP")
+                         or header.startswith((b"GIF87a", b"GIF89a")))
+            if not valid:
+                raise ValueError("unsupported report signature")
         result = {"structure":"PASS","relation":relation,"physicalCalibration":"UNVERIFIED","vendorEquivalence":"UNVERIFIED"}
         return (result, m) if include_measurement else result
 
