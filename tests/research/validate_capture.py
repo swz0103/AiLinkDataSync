@@ -30,9 +30,9 @@ def validate(path, *, include_measurement=False):
         datetime.fromisoformat(m["capturedAt"].replace("Z","+00:00"))
         if raw.split(" ",1)[0]!=m["capturedAt"] or field("recordId")!=m["recordId"] or field("source")!=m["source"]:
             raise ValueError("record mismatch")
-        if field("singleFrequencyReady")!="true" or field("algorithm")!="1" or m["algorithmId"]!=1:
+        if field("singleFrequencyReady")!="true" or field("algorithm")!="1" or type(m["algorithmId"]) is not int or m["algorithmId"]!=1:
             raise ValueError("incomplete or unsupported measurement")
-        if not math.isfinite(m["weightKg"]) or not 0<m["weightKg"]<=500 or float(field("kg"))!=m["weightKg"]:
+        if type(m["weightKg"]) not in (int, float) or not math.isfinite(m["weightKg"]) or not 0<m["weightKg"]<=500 or float(field("kg"))!=m["weightKg"]:
             raise ValueError("weight mismatch")
         for key in ("cid","vid","pid"):
             value=m[key]
@@ -45,7 +45,7 @@ def validate(path, *, include_measurement=False):
         match=re.search(r" algorithmInput=\[([^\]]+)\]",raw)
         if not match: raise ValueError("missing ADC")
         adc=[int(x) for x in match.group(1).split(",")]
-        if len(adc)!=5 or any(not 0<=x<=0xffffffff for x in adc) or adc!=m["adc"]:
+        if not isinstance(m["adc"], list) or any(type(x) is not int for x in m["adc"]) or len(adc)!=5 or any(not 0<=x<=0xffffffff for x in adc) or adc!=m["adc"]:
             raise ValueError("ADC mismatch")
         if m["adcOrder"]!=["body","leftArm","leftLeg","rightArm","rightLeg"]:
             raise ValueError("ADC order")
