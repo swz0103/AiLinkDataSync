@@ -50,7 +50,7 @@ class EndToEndTest(unittest.TestCase):
             with zipfile.ZipFile(archive,"w") as z:
                 z.writestr("measurement.json",json.dumps(m))
                 z.writestr("raw-session.txt",raw)
-                z.writestr("report.pdf",b"synthetic attachment; not a real report")
+                z.writestr("report.pdf",b"%PDF-1.7\n% synthetic signature only; not a real report")
             def run():
                 reference.write_text(json.dumps(ref),encoding="utf-8")
                 return subprocess.run([sys.executable,str(pathlib.Path(__file__).with_name("compare_capture.py")),str(archive),str(reference)],capture_output=True,text=True,timeout=60)
@@ -82,7 +82,7 @@ class EndToEndTest(unittest.TestCase):
             with zipfile.ZipFile(archive,"w") as z:
                 z.writestr("measurement.json",json.dumps(m))
                 z.writestr("raw-session.txt",raw)
-                z.writestr("report.pdf",b"synthetic attachment")
+                z.writestr("report.pdf",b"%PDF-1.7\n% synthetic signature only; not a real report")
             def run():
                 reference.write_text(json.dumps(ref),encoding="utf-8")
                 return subprocess.run([sys.executable,str(pathlib.Path(__file__).with_name("compare_capture.py")),str(archive),str(reference)],capture_output=True,text=True,timeout=60)
