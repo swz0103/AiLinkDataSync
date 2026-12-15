@@ -31,6 +31,36 @@ class CaptureTest(unittest.TestCase):
             with self.assertRaises(ValueError): validate(p)
             write(dict(m,weightKg=True), raw_record=raw.replace("kg=70.0","kg=1"))
             with self.assertRaises(ValueError): validate(p)
+            # Signature screening is not proof of report integrity or pairing.
+            signatures = (
+                ("report.pdf", b"%PDF-1.7\n", True),
+                ("report.pdf", b"%PDF-2.0\r\n", True),
+                ("report.image", b"\x89PNG\r\n\x1a\n", True),
+                ("report.image", b"\xff\xd8\xff", True),
+                ("report.image", b"RIFF\x00\x00\x00\x00WEBP", True),
+                ("report.image", b"GIF87a", True),
+                ("report.image", b"GIF89a", True),
+                ("report.pdf", b"%PDF-1.7", False),
+                ("report.pdf", b"plain text", False),
+                ("report.pdf", b"\x89PNG\r\n\x1a\n", False),
+                ("report.image", b"%PDF-1.7\n", False),
+                ("report.image", b"RIFF\x00\x00\x00\x00WAVE", False),
+                ("report.image", b"", False),
+            )
+            for name, payload, accepted in signatures:
+                with self.subTest(name=name, payload=payload):
+                    write(dict(m, referenceFile=name))
+                    with zipfile.ZipFile(p, "a") as z:
+                        z.writestr(name, payload)
+                    if accepted:
+                        result = validate(p)
+                        self.assertEqual(result["relation"], "REPEAT_MEASUREMENT")
+                        self.assertEqual(result["physicalCalibration"], "UNVERIFIED")
+                        self.assertEqual(result["vendorEquivalence"], "UNVERIFIED")
+                    else:
+                        with self.assertRaisesRegex(ValueError, "unsupported report signature"):
+                            validate(p)
+
             write(m)
             self.assertEqual(validate(p)["vendorEquivalence"],"UNVERIFIED")
 
