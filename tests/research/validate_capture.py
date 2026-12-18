@@ -10,6 +10,51 @@ def unique_object(pairs):
         result[key] = value
     return result
 
+# Channel IDs observed on the CID 0013 / algorithm 1 device. They are
+# capture identifiers, not verified electrode topology or physical ohms.
+OBSERVED_CHANNELS = (0, 1, 2, 3, 4, 5, 7)
+MARKER_WORDS = {-1, -2}
+
+def check_raw_adc(raw, algorithm_input, cid):
+    """Check the Java TreeMap in raw-session.txt without outputting samples."""
+    fields = re.findall(r"(?:^| )adc=", raw)
+    if not fields:
+        return {"status": "NOT_PRESENT", "channelIds": [], "missingObserved": None,
+                "markerChannels": [], "algorithmInputMatches": None}
+    match = re.search(r"(?:^| )adc=\{([^{}]*)\}(?= |$)", raw)
+    if len(fields) != 1 or not match:
+        raise ValueError("invalid raw ADC map")
+    parts = {}
+    for entry in match.group(1).split(","):
+        pair = re.fullmatch(r" *(0|[1-9]|10)=(-?(?:0|[1-9][0-9]{0,9})) *", entry)
+        if not pair:
+            raise ValueError("invalid raw ADC channel")
+        channel, value = map(int, pair.groups())
+        if channel in parts or not -(2**31) <= value < 2**31:
+            raise ValueError("duplicate or out of range raw ADC channel")
+        parts[channel] = value
+
+    # Match current EightSession selection exactly. Channel 6 wins when
+    # present and not -1; the vector order is intentionally not numeric.
+    body = 6 if 6 in parts and parts[6] != -1 else 7
+    selected = [parts.get(ch) for ch in (body, 2, 4, 3, 5)]
+    if selected != algorithm_input:
+        raise ValueError("raw ADC channels do not match algorithm inputs")
+    observed = cid.upper() == "0013"
+    missing = [ch for ch in OBSERVED_CHANNELS if ch not in parts] if observed else None
+    markers = sorted(ch for ch in parts if parts[ch] in MARKER_WORDS)
+    if not observed:
+        status = "PROFILE_UNCONFIRMED"
+    elif missing:
+        status = "OBSERVED_PATHS_INCOMPLETE"
+    elif set(markers).intersection(OBSERVED_CHANNELS):
+        status = "OBSERVED_PATHS_INCLUDE_MARKERS"
+    else:
+        status = "ALL_SEVEN_OBSERVED_PATHS_PRESENT"
+    return {"status": status, "channelIds": sorted(parts),
+            "missingObserved": missing, "markerChannels": markers,
+            "algorithmInputMatches": True}
+
 def validate(path, *, include_measurement=False):
     with zipfile.ZipFile(path) as z:
         names=z.namelist()
@@ -49,6 +94,7 @@ def validate(path, *, include_measurement=False):
             raise ValueError("ADC mismatch")
         if m["adcOrder"]!=["body","leftArm","leftLeg","rightArm","rightLeg"]:
             raise ValueError("ADC order")
+        raw_adc = check_raw_adc(raw, adc, m["cid"])
         if m["frequencyHz"] is not None or m["physicalQuantity"]!="UNVERIFIED" or m["pathVerified"] is not False:
             raise ValueError("unsupported physical claims")
         relation=m["referenceRelation"]
@@ -71,7 +117,7 @@ def validate(path, *, include_measurement=False):
                          or header.startswith((b"GIF87a", b"GIF89a")))
             if not valid:
                 raise ValueError("unsupported report signature")
-        result = {"structure":"PASS","relation":relation,"physicalCalibration":"UNVERIFIED","vendorEquivalence":"UNVERIFIED"}
+        result = {"structure":"PASS","relation":relation,"physicalCalibration":"UNVERIFIED","vendorEquivalence":"UNVERIFIED", "rawAdcCoverage":raw_adc}
         return (result, m) if include_measurement else result
 
 if __name__=="__main__":
