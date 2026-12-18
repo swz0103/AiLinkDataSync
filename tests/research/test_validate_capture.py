@@ -14,7 +14,7 @@ class CaptureTest(unittest.TestCase):
                     z.writestr("measurement.json",json.dumps(meta) if json_text is None else json_text)
                     z.writestr("raw-session.txt",raw_record)
             write(m)
-            self.assertEqual(validate(p), dict(structure="PASS", relation="REPEAT_MEASUREMENT", physicalCalibration="UNVERIFIED", vendorEquivalence="UNVERIFIED"))
+            self.assertEqual(validate(p), dict(structure="PASS", relation="REPEAT_MEASUREMENT", physicalCalibration="UNVERIFIED", vendorEquivalence="UNVERIFIED", rawAdcCoverage=dict(status="NOT_PRESENT",channelIds=[],missingObserved=None,markerChannels=[],algorithmInputMatches=None)))
             for changes in (dict(adc=[1]*5),dict(frequencyHz=50000),dict(referenceRelation="SAME_SESSION_USER_CONFIRMED"),dict(cid="0013"),dict(algorithmId=True),dict(algorithmId=1.0),dict(adc=[1024.0,768,512,768,512]),dict(weightKg=True)):
                 write(dict(m,**changes))
                 with self.assertRaises(ValueError): validate(p)
@@ -31,6 +31,39 @@ class CaptureTest(unittest.TestCase):
             with self.assertRaises(ValueError): validate(p)
             write(dict(m,weightKg=True), raw_record=raw.replace("kg=70.0","kg=1"))
             with self.assertRaises(ValueError): validate(p)
+            # Same format as the app's Java TreeMap; these are fictional ADC words.
+            def channels(payload, cid="0013", vector=None):
+                record=raw.replace(" SESSION ", " SESSION adc={"+payload+"} ")
+                if cid!="unknown":
+                    record+=" identityCID="+cid
+                meta=dict(m,cid=cid)
+                if vector is not None:
+                    meta["adc"]=vector
+                    record=record.replace("[1024, 768, 512, 768, 512]",str(vector))
+                write(meta,raw_record=record)
+                return validate(p)
+
+            good="0=123, 1=456, 2=768, 3=768, 4=512, 5=512, 7=1024"
+            full=channels(good)
+            self.assertEqual(full["rawAdcCoverage"],dict(
+                status="ALL_SEVEN_OBSERVED_PATHS_PRESENT",channelIds=[0,1,2,3,4,5,7],
+                missingObserved=[],markerChannels=[],algorithmInputMatches=True))
+            self.assertEqual(full["physicalCalibration"],"UNVERIFIED")
+            self.assertEqual(full["vendorEquivalence"],"UNVERIFIED")
+            self.assertNotIn("1024",json.dumps(full))
+            self.assertEqual(channels(good.replace("0=123, 1=456, ",""))["rawAdcCoverage"]["missingObserved"],[0,1])
+            self.assertEqual(channels(good,cid="unknown")["rawAdcCoverage"]["status"],"PROFILE_UNCONFIRMED")
+            self.assertEqual(channels(good.replace("1=456","1=-2"))["rawAdcCoverage"]["status"],"OBSERVED_PATHS_INCLUDE_MARKERS")
+            self.assertEqual(channels(good.replace("7=1024","6=-1, 7=1024"))["rawAdcCoverage"]["markerChannels"],[6])
+            self.assertEqual(channels(good.replace("7=1024","6=2048, 7=1024"),vector=[2048,768,512,768,512])["rawAdcCoverage"]["algorithmInputMatches"],True)
+            for payload in (good.replace("2=768","2=769"),good+", 2=768",good+", 11=0",
+                            good.replace("0=123","0=2147483648"),good.replace("0=123","0=-2147483649"),
+                            good.replace("7=1024","6=2048, 7=1024"),good.replace("7=1024","7=-1"),""):
+                with self.subTest(payload=payload),self.assertRaises(ValueError):
+                    channels(payload)
+            write(m,raw_record=raw+" adc={"+good+"} adc={"+good+"}")
+            with self.assertRaises(ValueError): validate(p)
+
             # Signature screening is not proof of report integrity or pairing.
             signatures = (
                 ("report.pdf", b"%PDF-1.7\n", True),
